@@ -620,3 +620,31 @@ details.lsec summary,.lbody details summary{cursor:pointer;font-size:.76rem;colo
   .welcome { max-width:42ch; }
   .evdrawer header { gap:.35rem; padding:.65rem .75rem; }
 }
+
+/* CODEPHANTOM AI | Taller workspace, desktop only
+   Paste at the VERY BOTTOM of static/arena.css.
+   Replaces the old 86vh/89vh height cap without changing authentication pages. */
+@media screen and (min-width: 1024px) {
+  #jutsu #arena.arena {
+    /* At 930px browser height: approximately 1116px instead of 800-828px. */
+    height: clamp(1000px, 120vh, 1440px) !important;
+    height: clamp(1000px, 120dvh, 1440px) !important;
+    min-height: 1000px !important;
+    max-height: none !important;
+
+    /* Keep the desktop sidebar and workspace proportions. */
+    grid-template-columns: clamp(285px, 19vw, 310px) minmax(0, 1fr);
+  }
+
+  /* Preserve independent scrolling inside long AI results. */
+  #jutsu #arena .arena__main,
+  #jutsu #arena .view,
+  #jutsu #arena .log {
+    min-height: 0;
+  }
+
+  /* Leave more of the taller workspace visible above the fold. */
+  #jutsu .jutsu__head {
+    margin-bottom: clamp(20px, 3vh, 36px);
+  }
+}
