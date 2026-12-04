@@ -648,3 +648,62 @@ details.lsec summary,.lbody details summary{cursor:pointer;font-size:.76rem;colo
     margin-bottom: clamp(20px, 3vh, 36px);
   }
 }
+
+
+/* CODEPHANTOM AI - ChatGPT-style scrolling */
+
+@media screen and (min-width: 1024px) {
+
+  /* Fit the workspace inside the browser window */
+  #jutsu #arena.arena {
+    height: calc(100dvh - 76px) !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden;
+    scroll-margin-top: 64px;
+  }
+
+  /* Keep the workspace contained */
+  #jutsu #arena .arena__main {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Keep navigation tabs at the top */
+  #jutsu #arena .tabs {
+    flex: 0 0 auto;
+  }
+
+  #jutsu #arena .view {
+    min-height: 0;
+  }
+
+  /* AI Assistant layout */
+  #jutsu #arena #viewAssist {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* Scroll AI answers independently */
+  #jutsu #arena #viewAssist .log {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Keep chat input and Send button visible */
+  #jutsu #arena #viewAssist .composer {
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Sidebar scrolls independently */
+  #jutsu #arena .arena__side {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
