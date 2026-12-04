@@ -16,6 +16,9 @@ from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+# Read configuration before account storage and the other modules initialize.
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
 import accounts
 import deps
 import labs
@@ -26,8 +29,6 @@ import tracer
 from groq_client import MODEL, MODEL_CHAIN, complete, extract_json, groq_message, open_stream
 from prompts import BASE, MODES
 from streamutil import ApiError
-
-load_dotenv()
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 PRODUCTION = os.getenv("APP_ENV", "development").lower() == "production"
@@ -41,11 +42,15 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("codephantom")
 
 app = Flask(__name__, static_folder="static", static_url_path="", template_folder="templates")
-app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024      # voice clips are the largest request
+# Allow a 25 MB project ZIP plus multipart overhead. Smaller endpoints retain a
+# separate 3 MiB request cap in _t0 below to avoid unnecessary memory pressure.
+app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024
 def _secret():
     """SECRET_KEY from the environment, else one generated once and kept on disk (works with several workers)."""
     if os.getenv("SECRET_KEY"):
         return os.environ["SECRET_KEY"]
+    if PRODUCTION:
+        raise RuntimeError("Set a stable SECRET_KEY environment variable before deploying CODEPHANTOM AI.")
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".secret_key")
     try:
         return open(path).read().strip()
@@ -130,13 +135,20 @@ def bump(name: str, n: int = 1):
 @app.before_request
 def _t0():
     request._t = time.time()
+    # Flask's global 26 MiB cap is needed only for project ZIP imports.
+    # All other routes (including voice and JSON) keep the original 3 MiB cap.
+    is_project_zip = (request.path == "/api/projects" and request.method == "POST"
+                      and request.mimetype == "multipart/form-data")
+    max_body = 26 * 1024 * 1024 if is_project_zip else 3 * 1024 * 1024
+    if request.content_length is not None and request.content_length > max_body:
+        return jsonify(error="Request too large."), 413
 
 
 @app.after_request
 def _after(resp):
     resp.headers.update({
         "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
-        "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+        "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
     })
     if request.path.startswith("/frames/"):
         resp.headers["Cache-Control"] = "public, max-age=3600"
@@ -173,6 +185,9 @@ app.register_blueprint(accounts.bp)
 app.register_blueprint(practice.bp)
 app.register_blueprint(projects.bp)
 app.register_blueprint(labs.bp)
+
+import login
+login.install(app)
 
 
 # ───────────── pages & health ─────────────
@@ -283,6 +298,8 @@ def transcribe():
     if msg:
         return jsonify(error=msg), 429
     audio = request.get_data()
+    if len(audio) > 3 * 1024 * 1024:
+        return jsonify(error="Audio clip is too large (3 MiB maximum)."), 413
     if len(audio) < 1500:
         return jsonify(error="No audio was recorded. Check your microphone."), 400
     ctype = (request.mimetype or "audio/webm").lower()

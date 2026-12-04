@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600;800&family=Zen+Kaku+Gothic+New:wght@300;500;900&family=Cinzel:wght@400;700;900&family=Space+Grotesk:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-<link rel="stylesheet" href="style.css" />
-<link rel="stylesheet" href="arena.css" />
+<link rel="stylesheet" href="style.css?v=7" />
+<link rel="stylesheet" href="arena.css?v=9" />
 </head>
 <body>
 
@@ -71,9 +71,9 @@
 </div>
 
 <div class="hint" id="hint">
-  <span class="hint__jp">SCROLL</span>
+  <span class="hint__jp">SCROLL TO OPEN ITS EYES</span>
   <span class="hint__line"></span>
-  <span class="hint__en">SCROLL TO OPEN ITS EYES</span>
+  <i class="hint__arrow" aria-hidden="true"></i>
 </div>
 
 <main>
@@ -170,7 +170,7 @@
           <ul id="historyList"></ul>
           <div class="histbtns"><button class="linkbtn" id="exportBtn" type="button">Export report</button><button class="linkbtn" id="clearHistory" type="button">Clear history</button></div>
         </div>
-        <div class="account" id="account"></div>
+
         <div class="status" id="status"><span id="statusTxt">Checking backend…</span></div>
       </aside>
 
@@ -222,6 +222,7 @@
             <button type="button" class="ghostbtn" id="saveSnipBtn">Save</button>
             <button type="button" class="ghostbtn" id="snipsBtn">Snippets</button>
             <button type="button" class="ghostbtn" id="fsBtn" title="Full-screen editor">Full screen</button>
+            <button type="button" class="ghostbtn edmode" id="edModeBtn" title="Switch between the Monaco editor and a plain text editor">Simple editor</button>
             <span class="ask">Ask AI:
               <button type="button" data-ask="debug">Fix</button><button type="button" data-ask="explain">Explain</button><button type="button" data-ask="optimize">Optimize</button><button type="button" data-ask="security">Security</button><button type="button" data-ask="tests">Tests</button>
             </span>
@@ -284,6 +285,29 @@
 
 </main>
 
+<!-- ══════════ DEVELOPER CREDIT ══════════ -->
+<footer class="credit" id="credit">
+  <span class="credit__rule" aria-hidden="true"></span>
+  <p class="credit__by">Developed by</p>
+  <p class="credit__name">Rohan Bhaumik</p>
+  <nav class="credit__links" aria-label="Developer links">
+    <a href="https://www.instagram.com/YOUR_INSTAGRAM_ID" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg>
+      <span>Instagram</span>
+    </a>
+    <a href="https://www.linkedin.com/in/YOUR_LINKEDIN_ID" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM7.119 20.452H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+      <span>LinkedIn</span>
+    </a>
+    <a href="https://github.com/rohanbhowm25308" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+      <span>GitHub</span>
+    </a>
+  </nav>
+  <p class="credit__tag">CODEPHANTOM AI &nbsp;·&nbsp; Ask. Code. Debug. Execute.</p>
+</footer>
+
+
 <!-- ══════════ STICKY BADGE ══════════ -->
 <div class="sticky-badge" id="stickyBadge">
   <span class="sticky-badge__jp">PHANTOM</span>
@@ -304,24 +328,14 @@
       <small>Shortcuts: Enter send · Ctrl+Enter run · Ctrl+K palette · Alt+1…4 switch tabs · Esc close</small>
     </div>
   </div>
-  <div class="overlay" id="authModal" hidden>
-    <div class="modal" role="dialog" aria-label="Account">
-      <h3 id="authTitle">Sign in</h3>
-      <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
-      <input id="authPass" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
-      <div class="authmsg" id="authMsg"></div>
-      <div class="modal__row"><button type="button" class="ghostbtn" id="authCancel">Cancel</button><button type="button" class="go" id="authGo">Continue</button></div>
-      <button type="button" class="linkbtn" id="authSwitch"></button>
-    </div>
-  </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.min.js"></script>
-<script src="main.js?v=4"></script>
-<script src="arena.js?v=5"></script>
-<script src="viz.js?v=5"></script>
-<script src="features.js?v=5"></script>
-<script src="lab.js?v=5"></script>
-<script src="labs.js?v=5"></script>
+<script src="main.js?v=6"></script>
+<script src="arena.js?v=9"></script>
+<script src="viz.js?v=6"></script>
+<script src="features.js?v=6"></script>
+<script src="lab.js?v=6"></script>
+<script src="labs.js?v=6"></script>
 </body>
 </html>

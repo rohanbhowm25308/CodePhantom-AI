@@ -62,6 +62,10 @@ LOCAL_LANGS = {   # tool that must exist on PATH (None = always available)
 
 
 def _local_allowed() -> bool:
+    # Never expose the development subprocess runner on Render or production.
+    # It has no container isolation; use a separate Judge0 service instead.
+    if os.getenv("APP_ENV", "development").lower() == "production" or os.getenv("RENDER") == "true":
+        return False
     flag = os.getenv("LOCAL_RUN", "auto").lower()
     if flag in ("0", "false", "off"):
         return False

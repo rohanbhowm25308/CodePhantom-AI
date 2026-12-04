@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090609">
+  <title>CODEPHANTOM AI | Sign in</title>
+  <link rel="stylesheet" href="/login.css?v=5">
+</head>
+<body>
+<!-- The existing animated Itachi-inspired environment is intentionally unchanged. -->
+<div class="phantom-bg" aria-hidden="true">
+  <div class="phantom-void"></div>
+  <div class="phantom-grid"></div>
+  <div class="phantom-rays"></div>
+  <div class="phantom-aura phantom-aura-one"></div>
+  <div class="phantom-aura phantom-aura-two"></div>
+  <div class="phantom-eye-wrap"><div class="phantom-eye">
+    <div class="phantom-eye-ring outer-ring"></div><div class="phantom-eye-ring middle-ring"></div>
+    <div class="phantom-eye-ring inner-ring"></div><div class="phantom-eye-core"></div>
+    <span class="phantom-tomoe tomoe-one"></span><span class="phantom-tomoe tomoe-two"></span><span class="phantom-tomoe tomoe-three"></span>
+  </div></div>
+  <div class="phantom-embers" id="phantomEmbers"></div>
+  <div class="phantom-vignette"></div>
+</div>
+
+<div class="auth-page">
+  <header class="topbar">
+    <a class="wordmark" href="/login" aria-label="CODEPHANTOM AI sign in">
+      <span class="brand-sigil" aria-hidden="true"><span></span></span>
+      <span>CODEPHANTOM <strong>AI</strong></span>
+    </a>
+    <div class="header-meta"><span class="status-dot"></span><span>PHANTOM GATEWAY <span class="meta-separator">/</span> SECURE ACCESS</span></div>
+  </header>
+
+  <main class="stage">
+    <div class="stage-top"><span><i></i> THE PHANTOM PORTAL</span><span>IDENTITY SYSTEM <b>V.02</b></span></div>
+    <section class="auth-shell" id="authShell" data-mode="signin" aria-label="Sign in or create an account">
+      <span class="shell-top-rule" aria-hidden="true"></span>
+      <span class="shell-bottom-rule" aria-hidden="true"></span>
+      <div class="transition-flare" aria-hidden="true"></div>
+
+      <!-- This visual panel physically slides to the opposite side during registration. -->
+      <aside class="scene-panel" aria-label="CODEPHANTOM AI introduction">
+        <div class="scene-surface">
+          <div class="scene-scanlines" aria-hidden="true"></div>
+          <div class="scene-contents scene-signin" aria-hidden="false">
+            <div class="scene-art art-portal" aria-hidden="true">
+              <div class="orb-halo halo-one"></div><div class="orb-halo halo-two"></div>
+              <div class="orb-rotor"><span class="rotor-ring rotor-a"></span><span class="rotor-ring rotor-b"></span><span class="rotor-ring rotor-c"></span><span class="rotor-core"></span></div>
+              <span class="art-cross cross-top">+</span><span class="art-cross cross-bottom">+</span>
+              <span class="art-label">AWAKEN / 01</span>
+            </div>
+            <div class="scene-copy-block">
+              <p class="scene-count"><span>01</span> / RETURN TO THE REALM</p>
+              <h2>THE CODE<br><em>AWAITS.</em></h2>
+              <p>Pick up where your last idea ended. Your workspace is one step away.</p>
+              <button type="button" class="scene-action" data-switch-to="signup">NEW HERE? CREATE AN IDENTITY <span aria-hidden="true">↗</span></button>
+            </div>
+          </div>
+          <div class="scene-contents scene-signup" aria-hidden="true">
+            <div class="scene-art art-awakening" aria-hidden="true">
+              <div class="prism-wings"></div><div class="prism-outer"></div><div class="prism-middle"></div><div class="prism-inner"></div>
+              <div class="prism-heart">✦</div>
+              <span class="art-label">GENESIS / 02</span>
+            </div>
+            <div class="scene-copy-block">
+              <p class="scene-count"><span>02</span> / FORGE YOUR IDENTITY</p>
+              <h2>CREATE YOUR<br><em>LEGACY.</em></h2>
+              <p>A new account. A new beginning. Your next big build starts here.</p>
+              <button type="button" class="scene-action" data-switch-to="signin">ALREADY A MEMBER? SIGN IN <span aria-hidden="true">↗</span></button>
+            </div>
+          </div>
+          <div class="scene-bottom-index" aria-hidden="true"><span>CODEPHANTOM</span><span>◈</span><span>REALM // 2026</span></div>
+        </div>
+      </aside>
+
+      <div class="form-panel">
+        <div class="form-surface">
+          <!-- Separate screens allow each state to have its own entrance animation and composition. -->
+          <section class="form-screen signin-screen" id="signinScreen" aria-label="Sign in">
+            <div class="form-topline"><span class="form-index"><b>01</b> / ACCESS PORTAL</span><span class="form-decor" aria-hidden="true">◉</span></div>
+            <div class="form-header"><p class="form-eyebrow">WELCOME TO THE SHADOWS</p><h1>Welcome <span>back.</span></h1><p>Sign in to command your CODEPHANTOM AI workspace.</p></div>
+            <form id="loginForm" autocomplete="on">
+              <label for="loginEmail">Email address</label>
+              <div class="input-frame"><span class="input-icon" aria-hidden="true">@</span><input id="loginEmail" type="email" name="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></div>
+              <label for="loginPassword">Password</label>
+              <div class="input-frame"><span class="input-icon key-icon" aria-hidden="true">✳</span><input id="loginPassword" type="password" name="password" autocomplete="current-password" placeholder="Enter your password" required maxlength="128"><button type="button" class="password-toggle" data-password-for="loginPassword" aria-label="Show password">Show</button></div>
+              <p class="form-message" id="loginMessage" role="alert" aria-live="polite">{% if error %}Google sign-in failed. Try your account password instead.{% endif %}</p>
+              <button type="submit" class="primary-button" id="loginSubmit"><span>ENTER WORKSPACE</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+            </form>
+            <div class="social-divider"><span>OR SIGN IN WITH</span></div>
+            {% if google_enabled %}
+            <a class="google-button" href="/auth/google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.39 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.27 5.48-4.8 7.18l7.73 6C44.38 38.03 46.98 31.89 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 019.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.93 23.93 0 000 24c0 3.87.93 7.51 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> Continue with Google <span aria-hidden="true">↗</span></a>
+            {% else %}
+            <button type="button" class="google-button" disabled title="Configure Google OAuth credentials in .env">Continue with Google (setup required)</button>
+            {% endif %}
+            <p class="form-switch">New to the realm? <button type="button" data-switch-to="signup">Create an account <span aria-hidden="true">→</span></button></p>
+          </section>
+
+          <section class="form-screen signup-screen" id="signupScreen" aria-label="Create account" aria-hidden="true" inert>
+            <div class="form-topline"><span class="form-index"><b>02</b> / IDENTITY INITIATION</span><span class="form-decor" aria-hidden="true">✦</span></div>
+            <div class="form-header"><p class="form-eyebrow">BEGIN YOUR NEXT CHAPTER</p><h1>Create your <span>legacy.</span></h1><p>Set up your account and step inside the Phantom workspace.</p></div>
+            <form id="registerForm" autocomplete="on">
+              <label for="registerEmail">Email address</label>
+              <div class="input-frame"><span class="input-icon" aria-hidden="true">@</span><input id="registerEmail" type="email" name="email" autocomplete="email" placeholder="you@example.com" required maxlength="254"></div>
+              <label for="registerPassword">Create password</label>
+              <div class="input-frame"><span class="input-icon key-icon" aria-hidden="true">✳</span><input id="registerPassword" type="password" name="password" autocomplete="new-password" placeholder="At least 8 characters" required minlength="8" maxlength="128"><button type="button" class="password-toggle" data-password-for="registerPassword" aria-label="Show password">Show</button></div>
+              <div class="strength-track" aria-hidden="true"><span class="strength-fill" id="strengthFill"></span></div>
+              <label for="registerConfirm">Confirm password</label>
+              <div class="input-frame"><span class="input-icon key-icon" aria-hidden="true">✳</span><input id="registerConfirm" type="password" name="confirm" autocomplete="new-password" placeholder="Repeat your password" required minlength="8" maxlength="128"><button type="button" class="password-toggle" data-password-for="registerConfirm" aria-label="Show password">Show</button></div>
+              <p class="form-message" id="registerMessage" role="alert" aria-live="polite"></p>
+              <button type="submit" class="primary-button" id="registerSubmit"><span>CREATE MY ACCOUNT</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+            </form>
+            <div class="social-divider"><span>OR JOIN WITH</span></div>
+            {% if google_enabled %}
+            <a class="google-button" href="/auth/google"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.39 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.27 5.48-4.8 7.18l7.73 6C44.38 38.03 46.98 31.89 46.98 24.55z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/><path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 019.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.93 23.93 0 000 24c0 3.87.93 7.51 2.56 10.78l7.97-6.19z"/></svg> Continue with Google <span aria-hidden="true">↗</span></a>
+            {% else %}
+            <button type="button" class="google-button" disabled title="Configure Google OAuth credentials in .env">Continue with Google (setup required)</button>
+            {% endif %}
+            <p class="form-switch">Already belong here? <button type="button" data-switch-to="signin">Sign in instead <span aria-hidden="true">→</span></button></p>
+          </section>
+        </div>
+      </div>
+    </section>
+    <div class="stage-bottom"><span><i></i> ASK · CODE · DEBUG · EXECUTE · EVOLVE</span><span>BUILT FOR THE NEXT GENERATION OF BUILDERS</span></div>
+  </main>
+  <div class="page-bottom"><span>CODEPHANTOM / THE FUTURE IS BUILT</span><span>© 2026 CODEPHANTOM AI</span></div>
+</div>
+<script src="/login.js?v=5" defer></script>
+</body>
+</html>

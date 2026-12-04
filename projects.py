@@ -275,7 +275,10 @@ def create_project():
     skipped, name = 0, ""
     up = request.files.get("zip")
     if up:
-        files, skipped = files_from_zip(up.read(MAX_ZIP + 1))
+        archive = up.read(MAX_ZIP + 1)
+        if len(archive) > MAX_ZIP:
+            raise ApiError("Project ZIP exceeds the 25 MB upload limit.", 413)
+        files, skipped = files_from_zip(archive)
         name = posixpath.splitext(up.filename or "project")[0]
     else:
         d = request.get_json(silent=True) or {}

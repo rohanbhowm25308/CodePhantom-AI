@@ -1,5 +1,8 @@
 .env
-__pycache__/
-venv/
-*.db
 .secret_key
+*.db
+*.sqlite
+*.sqlite3
+.venv/
+venv/
+__pycache__/

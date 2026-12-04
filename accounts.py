@@ -11,22 +11,33 @@ DB_PATH = os.getenv("DATABASE_PATH", os.path.join(os.path.dirname(os.path.abspat
 bp = Blueprint("accounts", __name__)
 take = None            # injected by app.py (shared rate limiter)
 MAX_SNIPPETS = 100
+_SESSION_EPOCH = None  # varies with each fresh database; prevents stale-cookie ID reuse
 
 
 def connect():
+    parent = os.path.dirname(os.path.abspath(DB_PATH))
+    os.makedirs(parent, exist_ok=True)
     c = sqlite3.connect(DB_PATH, timeout=10)
     c.row_factory = sqlite3.Row
     return c
 
 
 def init_db():
+    global _SESSION_EPOCH
     with connect() as c:
         c.executescript("""
         CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, pw TEXT NOT NULL, created REAL);
         CREATE TABLE IF NOT EXISTS snippets(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT, language TEXT,
             project TEXT, code TEXT, favorite INTEGER DEFAULT 0, updated REAL);
         CREATE TABLE IF NOT EXISTS daily(day TEXT PRIMARY KEY, data TEXT);
+        CREATE TABLE IF NOT EXISTS app_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        INSERT OR IGNORE INTO app_state(key,value) VALUES('session_epoch', hex(randomblob(24)));
         """)
+        _SESSION_EPOCH = c.execute("SELECT value FROM app_state WHERE key='session_epoch'").fetchone()[0]
+
+
+def session_epoch():
+    return _SESSION_EPOCH
 
 
 def db():
@@ -50,7 +61,10 @@ def _csrf():
 
 
 def uid():
-    return session.get("uid")
+    # A free Render service may recreate SQLite after a restart while retaining
+    # the SECRET_KEY. Without this check, an old cookie for user ID 1 could be
+    # mistaken for a different, newly registered user ID 1.
+    return session.get("uid") if session.get("db_epoch") == _SESSION_EPOCH and _SESSION_EPOCH else None
 
 
 def need_login():
@@ -92,6 +106,7 @@ def register():
         return jsonify(error="That email is already registered."), 409
     session.clear()
     session["uid"] = cur.lastrowid
+    session["db_epoch"] = session_epoch()
     return jsonify(user={"email": email})
 
 
@@ -106,6 +121,7 @@ def login():
         return jsonify(error="Wrong email or password."), 401
     session.clear()
     session["uid"] = row["id"]
+    session["db_epoch"] = session_epoch()
     return jsonify(user={"email": email})
 
 

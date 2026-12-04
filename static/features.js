@@ -243,34 +243,10 @@
   $('#snipsBtn').addEventListener('click', () => { const p = $('#snipPanel'); p.hidden = !p.hidden; if (!p.hidden) loadSnips(); });
   $('#snipSearch').addEventListener('input', renderSnips); $('#snipProject').addEventListener('change', renderSnips);
 
-  const authBox = $('#authModal'); let authMode = 'login';
-  function drawAccount() {
-    const a = $('#account'); a.innerHTML = '';
-    if (user) {
-      a.append(el('b', '', user.email), el('small', '', 'Signed in — snippets sync to your account.'));
-      const out = el('button', '', 'Sign out'); out.type = 'button'; out.addEventListener('click', signOut); a.appendChild(out);
-    } else {
-      a.appendChild(el('small', '', 'Optional account: keep snippets in the cloud.'));
-      const row = el('div', 'row'), i = el('button', '', 'Sign in'), r = el('button', '', 'Create account'); [i, r].forEach(b => { b.type = 'button'; });
-      i.addEventListener('click', () => openAuth('login')); r.addEventListener('click', () => openAuth('register')); row.append(i, r); a.appendChild(row);
-    }
+  async function signOut() {
+    try { const r = await fetch('/api/auth/logout', {method:'POST',headers:H}); if (!r.ok) throw new Error('Sign out failed'); location.replace('/login'); } catch (e) { flash(e.message); }
   }
-  function openAuth(m) {
-    authMode = m; $('#authTitle').textContent = m === 'login' ? 'Sign in' : 'Create account'; $('#authSwitch').textContent = m === 'login' ? 'No account yet? Create one' : 'Have an account? Sign in';
-    $('#authPass').autocomplete = m === 'login' ? 'current-password' : 'new-password'; $('#authMsg').textContent = ''; authBox.hidden = false; $('#authEmail').focus();
-  }
-  async function submitAuth() {
-    const go = $('#authGo'); go.disabled = true; $('#authMsg').textContent = '';
-    try { const d = await post('/api/auth/' + authMode, { email: $('#authEmail').value, password: $('#authPass').value }); user = d.user; authBox.hidden = true; $('#authPass').value = ''; drawAccount(); loadSnips(); flash('Signed in as ' + user.email); }
-    catch (e) { $('#authMsg').textContent = e.message; } finally { go.disabled = false; }
-  }
-  async function signOut() { try { await fetch('/api/auth/logout', { method: 'POST', headers: H }); } catch (_) {} user = null; drawAccount(); loadSnips(); flash('Signed out'); }
-  $('#authGo').addEventListener('click', submitAuth); $('#authCancel').addEventListener('click', () => { authBox.hidden = true; });
-  $('#authSwitch').addEventListener('click', () => openAuth(authMode === 'login' ? 'register' : 'login'));
-  $('#authPass').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
-  authBox.addEventListener('click', e => { if (e.target === authBox) authBox.hidden = true; });
-  drawAccount();
-  fetchJSON('/api/auth/me').then(d => { user = d.user; drawAccount(); loadSnips(); }).catch(() => {});
+  fetchJSON('/api/auth/me').then(d => { user = d.user; if (!user) location.replace('/login'); else loadSnips(); }).catch(() => {});
 
   /* ═════════ coding memory + attach files ═════════ */
   const MEM = 'codephantom.memory.v1', mem = jget(MEM, { text: '', on: false });
@@ -432,7 +408,7 @@
       { label: 'Toggle full-screen editor', run: toggleFullscreen }, { label: 'Toggle split view', run: toggleSplit }, { label: 'Toggle light / dark theme', run: toggleTheme }, { label: 'Toggle reduced motion', run: toggleMotion },
       { label: 'Export report (.md)', run: () => CP.exportReport() }, { label: 'Clear history', run: () => els.clearHistory.click() }, { label: 'New practice problem', run: () => { CP.showTab('practice'); $('#pNew').click(); } },
       { label: 'Daily challenge', run: () => { CP.showTab('practice'); $('#pDaily').click(); } }, { label: 'Focus the prompt box', run: () => { CP.showTab('assist'); els.prompt.focus(); } },
-      user ? { label: 'Sign out', run: signOut } : { label: 'Sign in / create account', run: () => openAuth('login') }, ...(CP.extraCommands || []));
+      { label: 'Sign out', run: signOut }, ...(CP.extraCommands || []));
     return c;
   }
   function drawPal() {
@@ -456,7 +432,7 @@
   window.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); e.stopPropagation(); pal.box.hidden ? openPal() : closePal(); }
-    else if (e.key === 'Escape') { if (!pal.box.hidden) closePal(); else if (!authBox.hidden) authBox.hidden = true; else if (els.editorWrap.classList.contains('fs')) toggleFullscreen(); }
+    else if (e.key === 'Escape') { if (!pal.box.hidden) closePal(); else if (els.editorWrap.classList.contains('fs')) toggleFullscreen(); }
     else if (e.altKey && ['1', '2', '3', '4', '5', '6'].includes(e.key)) { e.preventDefault(); CP.showTab(['assist', 'code', 'practice', 'projects', 'labs', 'dash'][+e.key - 1]); }
     else if (mod && e.key === 'Enter' && !els.viewCode.hidden && document.activeElement !== els.prompt) { e.preventDefault(); CP.runCode(); }
   }, true);

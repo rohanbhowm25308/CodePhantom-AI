@@ -1,0 +1,23 @@
+# CODEPHANTOM AI - Render Blueprint (Free demo, ephemeral SQLite)
+# For durable users/projects, switch to a paid instance with a persistent disk.
+services:
+  - type: web
+    name: codephantom-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile - app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: LOCAL_RUN
+        value: "0"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: METRICS_TOKEN
+        generateValue: true

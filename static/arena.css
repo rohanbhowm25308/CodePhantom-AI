@@ -6,7 +6,7 @@
   box-shadow:0 0 34px rgba(255,43,43,.28);transition:background .4s var(--ease),box-shadow .4s var(--ease);
 }
 .enter:hover,.enter:focus-visible{background:rgba(192,18,31,.4);box-shadow:0 0 56px rgba(255,43,43,.55);outline:none}
-.titleblock{bottom:12vh}
+.titleblock{bottom:max(150px,17vh)}
 
 .arena{
   --panel:rgba(6,6,8,.93);--line:rgba(232,228,220,.12);
@@ -16,7 +16,7 @@
   box-shadow:0 30px 120px rgba(0,0,0,.7),0 0 0 1px rgba(192,18,31,.12);
   height:min(86vh,820px);min-height:560px;
 }
-.arena button,.arena select,.arena textarea{font:inherit;color:inherit}
+.arena button,.arena select,.arena textarea:not(.inputarea){font:inherit;color:inherit}
 .arena__side{background:var(--panel);padding:1.2rem;display:flex;flex-direction:column;gap:1.1rem;overflow-y:auto;min-height:0}
 .arena__side h4{font-family:var(--serif);font-size:.74rem;font-weight:600;letter-spacing:.24em;color:var(--smoke);margin-bottom:.5rem}
 .modes{display:grid;gap:2px}
@@ -36,7 +36,7 @@
   background:#0d0d10;border:1px solid var(--line);padding:.55rem .6rem;font-family:var(--gothic);font-size:.85rem;
   color:var(--bone);border-radius:0;
 }
-.arena select:focus,.arena textarea:focus,.arena button:focus-visible{outline:1px solid var(--blood-hot);outline-offset:1px}
+.arena select:focus,.arena textarea:not(.inputarea):focus,.arena button:focus-visible{outline:1px solid var(--blood-hot);outline-offset:1px}
 .history{flex:1;min-height:90px;display:flex;flex-direction:column}
 .history ul{list-style:none;display:grid;gap:2px;overflow-y:auto;flex:1}
 .history li button{
@@ -96,10 +96,10 @@
 .cb__out{border-top:1px dashed var(--line);padding:.7rem .8rem;font:.76rem/1.55 var(--code);color:#9fe6b0;white-space:pre-wrap}
 
 .composer{border-top:1px solid var(--line);padding:.9rem 1.2rem 1.1rem;display:grid;gap:.6rem;background:rgba(0,0,0,.35)}
-.arena textarea{width:100%;resize:vertical;background:#030304;border:1px solid var(--line);padding:.7rem .8rem;font-size:.88rem;line-height:1.6;border-radius:0}
+.arena textarea:not(.inputarea){width:100%;resize:vertical;background:#030304;border:1px solid var(--line);padding:.7rem .8rem;font-size:.88rem;line-height:1.6;border-radius:0}
 #code{font-family:var(--code);font-size:.8rem;min-height:120px;max-height:36vh;tab-size:4;white-space:pre}
 #prompt{min-height:54px;max-height:20vh;font-family:var(--gothic)}
-.arena textarea::placeholder{color:rgba(232,228,220,.32)}
+.arena textarea:not(.inputarea)::placeholder{color:rgba(232,228,220,.32)}
 .composer__row{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
 .composer__row small{font-size:.68rem;color:var(--smoke)}
 #send{
@@ -197,6 +197,11 @@
 .voicebar.live{border-color:var(--blood-hot);color:#ffb3b3}
 .voicebar.ok{border-color:#3ddc84;color:#9fe6b0}
 .voicebar.bad{border-color:#ffb347;color:#ffcf8a}
+/* Voice status must remain readable when the workspace switches to its white theme. */
+[data-theme="light"] .arena .voicebar{background:#fff;color:#30333a}
+[data-theme="light"] .arena .voicebar.live{background:#fff0f1;border-color:#b0142a;color:#a00d25}
+[data-theme="light"] .arena .voicebar.ok{background:#ecfbf0;border-color:#15803d;color:#166534}
+[data-theme="light"] .arena .voicebar.bad{background:#fff2df;border-color:#b45309;color:#92400e}
 .mic.wait{opacity:.7;cursor:wait}
 
 /* New mission — boxed button, same height as the red one */
@@ -328,7 +333,7 @@
 /* light workspace */
 [data-theme="light"] .arena,[data-theme="light"] .overlay{--bone:#1b1b1f;--smoke:#5f5b55;--panel:#f7f5f0;--line:rgba(0,0,0,.16)}
 [data-theme="light"] .arena{background:rgba(0,0,0,.16);color:#1b1b1f}
-[data-theme="light"] .arena textarea,[data-theme="light"] .arena select,[data-theme="light"] .arena input,[data-theme="light"] .mic,[data-theme="light"] .runout,[data-theme="light"] .tcode,[data-theme="light"] .tvars,[data-theme="light"] .ex,[data-theme="light"] #histSearch{background:#fff;color:#1b1b1f}
+[data-theme="light"] .arena textarea:not(.inputarea),[data-theme="light"] .arena select,[data-theme="light"] .arena input,[data-theme="light"] .mic,[data-theme="light"] .runout,[data-theme="light"] .tcode,[data-theme="light"] .tvars,[data-theme="light"] .ex,[data-theme="light"] #histSearch{background:#fff;color:#1b1b1f}
 [data-theme="light"] .composer,[data-theme="light"] .codebar,[data-theme="light"] .pbar,[data-theme="light"] .snips,[data-theme="light"] .trace{background:#efece6}
 [data-theme="light"] .md p,[data-theme="light"] .md li,[data-theme="light"] .md td,[data-theme="light"] .md th{color:#23232a}
 [data-theme="light"] .md strong,[data-theme="light"] .tab.on,[data-theme="light"] .modes button.on{color:#000}
@@ -342,7 +347,7 @@
 
 /* the title label is display-only; the scroll cue loses its yellow line and its duplicate "SCROLL" word */
 .enter,.enter:hover{pointer-events:none;cursor:default}
-.hint__line,.hint__jp{display:none}
+/* scroll cue is visible again (see v6 block) */
 
 /* ═════════ v5: projects, labs, evidence, visualizations ═════════ */
 .lab{padding:0;overflow-y:auto;min-height:0;flex:1;display:flex;flex-direction:column}
@@ -417,3 +422,201 @@ details.lsec summary,.lbody details summary{cursor:pointer;font-size:.76rem;colo
 @media (prefers-reduced-motion:reduce){.cn.new,.progress::before{animation:none}}
 [data-theme="light"] .lbody textarea,[data-theme="light"] .lbody input,[data-theme="light"] .lbody select,[data-theme="light"] .hit pre,[data-theme="light"] .tcol pre{background:#fff;color:#1b1b1f}
 [data-theme="light"] .evdrawer{background:#faf8f4;color:#1b1b1f}
+
+/* ═════════ v6 ═════════ */
+/* Monaco: its hidden input box must never inherit page textarea styles (it positions the caret) */
+.monaco-editor textarea.inputarea{padding:0!important;border:0!important;background:transparent!important;min-height:0!important;min-width:0!important;resize:none!important;outline:none!important}
+.monaco-editor,.monaco-editor .view-lines{font-variant-ligatures:none}
+/* landing page: "SCROLL" word + animated line + arrow under the title, clear of the title block */
+.hint{bottom:1.4rem;gap:.35rem}
+.hint__jp{display:block;letter-spacing:.42em}
+.hint__line{display:block;height:34px}
+.hint__arrow{display:block;width:9px;height:9px;margin-top:-.45rem;border:solid var(--blood-hot);border-width:0 2px 2px 0;transform:rotate(45deg);animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateY(0) rotate(45deg);opacity:.5}50%{transform:translateY(5px) rotate(45deg);opacity:1}}
+@media (prefers-reduced-motion:reduce){.hint__arrow{animation:none}}
+/* sound indicator (replaces the old SFX button; it is a status light, not a switch) */
+.soundcue{font-family:var(--mono);font-size:.56rem;letter-spacing:.2em;padding:.32rem .6rem;border:1px solid rgba(232,228,220,.22);white-space:nowrap;transition:color .4s,border-color .4s}
+.soundcue.on{color:#3ddc84;border-color:rgba(61,220,132,.5)}
+.soundcue.off{color:#ffb347;border-color:rgba(255,179,71,.6);animation:cuepulse 1.6s ease-in-out infinite}
+@keyframes cuepulse{0%,100%{opacity:.55}50%{opacity:1}}
+@media (max-width:720px){.soundcue{display:none}}
+.edmode{margin-left:.2rem}
+
+/* ═════════ developer credit (footer) — compact ═════════ */
+.credit{
+  position:relative;z-index:6;text-align:center;
+  padding:clamp(1.4rem,3vh,2rem) 1rem calc(8vh + 1rem);       /* small top space; bottom space only clears the fixed flame band */
+  background:linear-gradient(180deg,var(--ink) 0%,#050506 100%);
+  border-top:1px solid rgba(232,228,220,.08);
+  display:flex;flex-direction:column;align-items:center;gap:.45rem;
+}
+.credit__rule{display:block;width:min(150px,36vw);height:1px;background:linear-gradient(90deg,transparent,var(--blood-hot),transparent);box-shadow:0 0 14px rgba(255,43,43,.5)}
+.credit__by{font-family:var(--serif);font-size:.6rem;letter-spacing:.42em;color:var(--smoke);text-transform:uppercase;margin-top:.3rem;padding-left:.42em}
+.credit__name{font-family:var(--display);font-weight:700;font-size:clamp(1.1rem,2.4vw,1.55rem);letter-spacing:.12em;color:var(--bone);text-shadow:0 0 26px rgba(255,43,43,.4);padding-left:.12em;line-height:1.2}
+.credit__links{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-top:.25rem}
+.credit__links a{
+  display:inline-flex;align-items:center;gap:.4rem;text-decoration:none;color:var(--bone);
+  font-family:var(--mono);font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;
+  padding:.42rem .75rem;border:1px solid rgba(232,228,220,.22);background:rgba(11,11,13,.7);
+  transition:color .3s,border-color .3s,background .3s,box-shadow .3s,transform .3s var(--ease);
+}
+.credit__links a:hover,.credit__links a:focus-visible{color:#fff;border-color:var(--blood-hot);background:rgba(192,18,31,.28);box-shadow:0 0 22px rgba(255,43,43,.4);transform:translateY(-2px);outline:none}
+.credit__links svg{flex:none;width:14px;height:14px}
+.credit__tag{font-family:var(--mono);font-size:.48rem;letter-spacing:.26em;color:rgba(232,228,220,.3);margin-top:.3rem;text-transform:uppercase}
+@media (max-width:520px){.credit__links a{padding:.4rem .6rem;font-size:.54rem;letter-spacing:.12em}.credit__by{letter-spacing:.3em}}
+@media (prefers-reduced-motion:reduce){.credit__links a{transition:none}.credit__links a:hover{transform:none}}
+
+/* single scroll cue: one line of text, the red line, and the red arrow */
+.hint__jp{font-size:.7rem;letter-spacing:.34em;color:var(--bone);white-space:nowrap}
+
+/* === Caret + light-toolbar fixes (2026-12-02) === */
+/* Monaco's visible insertion caret follows the actual model position. The HTML
+   input textarea used by Monaco stays untouched; the ghost mouse pointer is separate. */
+#editor .cp-editor-caret {
+  display:none;
+  width:2px;
+  min-width:2px;
+  background:#ff4050;
+  box-shadow:0 0 5px rgba(255,64,80,.65);
+  pointer-events:none;
+  animation:cpCaretBlink 1s steps(1,end) infinite;
+}
+@keyframes cpCaretBlink { 0%,48% { opacity:1 } 50%,100% { opacity:0 } }
+#editor .monaco-editor.cp-caret-synced .cursors-layer .cursor { opacity:0!important; }
+[data-theme="light"] #editor .cp-editor-caret { background:#a90b20; box-shadow:none; }
+/* Keep the native Monaco caret for multiple selections and if the synced
+   widget is inactive. Do not hide Monaco's text input or the user's mouse. */
+
+/* Explicit foreground/background contrast for header tools and quick AI actions
+   in light mode. In dark mode the existing crimson/black theme is unchanged. */
+[data-theme="light"] .tabs__tools button {
+  color:#24252c;
+  background:rgba(255,255,255,.62);
+  border-color:#a9aab0;
+}
+[data-theme="light"] .tabs__tools button:hover,
+[data-theme="light"] .tabs__tools button.on {
+  color:#8f1020;
+  background:#ffe6ea;
+  border-color:#a50e22;
+}
+[data-theme="light"] .ask { color:#454650; }
+[data-theme="light"] .ask button {
+  color:#272830;
+  background:rgba(255,255,255,.66);
+  border-color:#a9aab0;
+}
+[data-theme="light"] .ask button:hover {
+  color:#8f1020;
+  background:#ffe6ea;
+  border-color:#a50e22;
+}
+[data-theme="light"] .tabs__mode { color:#424550; }
+[data-theme="light"] .tab { color:#3e404b; }
+[data-theme="light"] .tab.on,
+[data-theme="light"] .tab:hover { color:#8f1020; }
+
+
+/* === Workspace readability improvements (2026-12-02) === */
+/* The welcome copy inherited dark-theme ivory on an ivory workspace in light mode. */
+.welcome { font-size:1rem; line-height:1.72; max-width:52ch; }
+.welcome p { color:#c9c5bf; }
+.welcome p b { color:#f4f0e9; }
+[data-theme="light"] .welcome { color:#343840; }
+[data-theme="light"] .welcome h3 { color:#151821; }
+[data-theme="light"] .welcome p { color:#343840; }
+[data-theme="light"] .welcome p b { color:#171a21; }
+
+/* All workspace reading and typed text should be comfortable at standard zoom. */
+#prompt {
+  font-size:1rem;
+  line-height:1.65;
+  letter-spacing:normal;
+  color:#f4f0e9;
+  caret-color:#ff4050;
+}
+#prompt::placeholder { color:#99928e; opacity:1; }
+[data-theme="light"] #prompt { color:#171a21; caret-color:#b0142a; }
+[data-theme="light"] #prompt::placeholder { color:#626670; opacity:1; }
+.msg { font-size:.98rem; line-height:1.68; }
+.msg__code { font-size:.92rem; line-height:1.6; }
+.md p,.md li { line-height:1.7; }
+.cb pre code,.cb pre code.hljs { font-size:.92rem; line-height:1.65; }
+
+/* Sidebar, toolbar and output typography lifted slightly without changing layout. */
+.modes button { font-size:.88rem; }
+.field { font-size:.81rem; }
+.arena select { font-size:.9rem; }
+.arena__side h4 { font-size:.81rem; }
+.history li button { font-size:.83rem; }
+.history .empty { font-size:.82rem; }
+.history li button small { font-size:.74rem; }
+.tab { font-size:.86rem; }
+.tabs__tools button { font-size:.76rem; }
+.tabs__mode { font-size:.8rem; }
+.composer__row small { font-size:.75rem; }
+.codeinfo,.codebar small { font-size:.81rem; }
+#codeFallback { font-size:1rem; line-height:1.5; }
+#stdin,.runout { font-size:.94rem; line-height:1.6; }
+.trow textarea { font-size:.9rem; line-height:1.6; }
+
+/* Evidence drawer sits OUTSIDE .arena, so it does not inherit .arena's light vars.
+   Give its own color tokens and readable actions/filters for both theme states. */
+.evdrawer { --line:rgba(232,228,220,.18); --bone:#f1eee9; --smoke:#b8b5b5; }
+.evdrawer header b { font-size:.91rem; }
+.evdrawer header span { font-size:.74rem; }
+.evdrawer header button {
+  font-size:.86rem;
+  font-weight:600;
+  color:#f4f0ec;
+  border-color:rgba(232,228,220,.35);
+  background:rgba(232,228,220,.07);
+  min-height:34px;
+}
+.evdrawer header button:hover,.evdrawer header button:focus-visible {
+  border-color:#ff4050;
+  color:#fff;
+  background:rgba(192,18,31,.23);
+}
+#evClose { min-width:34px; font-size:1.1rem; line-height:1; }
+.evfilters button { font-size:.75rem; }
+.evitem { font-size:.85rem; }
+.evitem small,.evdrawer>small { font-size:.73rem; }
+.evitem ul { color:#d1cbc4; font-size:.78rem; }
+
+[data-theme="light"] .evdrawer {
+  --bone:#1b1d24;
+  --smoke:#525862;
+  --line:rgba(25,28,36,.23);
+  color:#1b1d24;
+  background:#faf8f4;
+}
+[data-theme="light"] .evdrawer header button {
+  color:#1b1d24;
+  border-color:#a7a4a7;
+  background:#fff;
+}
+[data-theme="light"] .evdrawer header button:hover,
+[data-theme="light"] .evdrawer header button:focus-visible {
+  color:#8f1020;
+  background:#ffe7eb;
+  border-color:#a50e22;
+}
+[data-theme="light"] .evfilters button { color:#343840; border-color:#b4b3b8; }
+[data-theme="light"] .evfilters button.on {
+  color:#850a1b;
+  background:#ffe7eb;
+  border-color:#a50e22;
+}
+[data-theme="light"] .evitem ul { color:#343840; }
+[data-theme="light"] .evitem code { color:#125a8c; }
+[data-theme="light"] .evitem .evb { color:#732a44; }
+[data-theme="light"] .evitem.s-verified .evb { color:#14623f; }
+[data-theme="light"] .evitem.s-static .evb { color:#155b89; }
+[data-theme="light"] .evitem.s-ai .evb { color:#6b3c9c; }
+[data-theme="light"] .evitem.s-uncertain .evb { color:#8b5400; }
+
+@media (max-width: 600px) {
+  .welcome { max-width:42ch; }
+  .evdrawer header { gap:.35rem; padding:.65rem .75rem; }
+}

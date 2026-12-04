@@ -1,48 +1,72 @@
 # CODEPHANTOM AI
-Flask + Groq coding assistant on the Sharingan scroll background. Streamed AI answers, Monaco editor, sandboxed code execution, test runner.
 
-## Run locally
-    python -m venv venv && source venv/bin/activate      # Windows: venv\Scripts\activate
-    pip install -r requirements.txt
-    # put your key in .env  ->  GROQ_API_KEY=...
-    python app.py                                        # http://127.0.0.1:5000
+**Ask. Code. Debug. Execute. Evolve.**
 
-## Running code (optional but recommended)
-Code never runs in Flask. Choose one:
-1. **Docker** (auto-detected): install Docker, start it, run `./pull_images.sh` once (Windows: run the `docker pull` lines inside).
-   Each run = throw-away container: no network, 512 MB RAM, 1 CPU, 128 processes, read-only root, no capabilities, non-root user, 5 s limit.
-   Java programs must use `public class Main`.
-2. **Judge0**: set `JUDGE0_URL` (+ `JUDGE0_TOKEN`) in `.env` (adds TypeScript, C#, Kotlin, Swift, R, SQL).
-No Docker/Judge0 -> Run buttons are disabled with a clear message; AI features still work.
-AI "expected output" is never executed output; the **Real output** panel and test results come only from the sandbox.
+CODEPHANTOM AI is an AI-powered developer workspace built with Flask, Groq, HTML/CSS/JavaScript, Monaco, and SQLite. It includes streamed coding assistance, program explanations, debugging and refactoring workflows, a code editor, Practice, multi-file Projects, Time Machine, Codebase X-Ray, Mission Mode, security-related Labs, evidence tagging, and an animated black-and-red sign-in experience.
 
-## Deploy (Render / any host)
-Build `pip install -r requirements.txt` · Start `gunicorn -w 2 --threads 4 -t 90 app:app`
-Set: `APP_ENV=production`, `GROQ_API_KEY`, `REDIS_URL` (shared rate limits), `TRUST_PROXY=1`, `METRICS_TOKEN`.
-Render's web service cannot run Docker-in-Docker: use a hosted Judge0 for execution there.
-Monitoring: `GET /healthz` (uptime), `GET /api/metrics` with `Authorization: Bearer <METRICS_TOKEN>`; every API call is logged.
+> **Deployment note:** This project can be **hosted** on Render, but not every feature is automatically available on the free plan. AI and voice require a valid Groq key. Code execution requires an external isolated Judge0 service (Render native Python web services cannot use the project's local Docker runner). Persistent accounts, snippets, and project history require persistent storage; the included Render free-plan demo uses ephemeral SQLite, which **loses saved data on restarts and redeploys**.
 
-## What is inside (v4)
-AI modes (17): solve, fix, explain, dry run, complexity, optimize, refactor, convert, security, tests, comments & docs, review & commit,
-project starter, project review (attach files), learn, mock interview, ask. Voice input (Groq Whisper). Streamed answers.
-Code & Run: Monaco editor, sandboxed run, stdin, test cases, AI-suggested tests, real **Trace** (Python), Diff / Apply fix /
-Regression re-run / Benchmark / Validate conversion on AI code, error-line chips, snippets, full-screen editor, dependency check (OSV.dev).
-Practice: DSA problems whose expected outputs come from really running a reference solution, hints, solution reveal, daily challenge,
-interview pressure timer, progress + weak-topic dashboard. Command palette (Ctrl+K), split view, light/dark, reduced motion, export report.
-Optional accounts (SQLite) for a cloud snippet library; autosave + session recovery work without an account.
+## Quick start (local development)
 
-## Production notes
-- Set `SECRET_KEY`, `APP_ENV=production`, `REDIS_URL`, `TRUST_PROXY=1`. SQLite on Render's free tier is wiped on every deploy: attach a disk and set `DATABASE_PATH`.
-- Practice and Trace need code execution (Docker, Judge0 or the local dev runner); they are disabled on hosts without it.
+Python 3.12 is recommended.
 
-## v5 — the 12 standout features (Projects + Labs tabs, Evidence drawer)
-**Projects tab** (upload a ZIP, import a public GitHub repo, or start from the editor; set `GITHUB_TOKEN` to raise GitHub's rate limit):
-- **Time Machine** — versions are saved automatically; compare any two side by side; record test inputs; *Find when it broke* replays them on every version (real runs); the AI analyzes the diff and its fix is verified by re-running the tests.
-- **Codebase X-Ray** — file/function/class map, import graph, endpoints, "where is X implemented" search, grounded Q&A with sources, duplicate logic and potentially unused code.
-- **Mission Mode** — plan → per-step proposal with diffs → you approve → applied as a new version → recorded tests re-run → repair or roll back; progress + "what remains" report.
-- **Change Impact Radar** — callers, dependents, endpoints, tests, breaking signature changes (Python) and a risk score where every factor shows its evidence.
-- **Memory** — architecture / conventions / dependencies / fixes you approve; only approved entries reach the AI.
-**Labs tab**: Proof Mode, Review Tribunal (3 reviewers, disagreements surfaced), Spec → Test, Merge Resolver, Security Attack Simulator (rule scan, harmless demos, localhost-only probe — disabled when `APP_ENV=production`).
-**Code tab**: Live Trace now draws arrays with pointers, 2-D grids, linked lists, trees, graphs, a growing recursion call tree, breakpoints and step into / over / out.
-**Evidence drawer** (button in the tab bar): every result is tagged Verified (really executed/observed), Static, AI prediction or Uncertain.
-Multi-file projects run in Docker or the local dev runner (Python, JavaScript, Ruby, PHP, Bash); compiled languages run the entry file alone.
+```bash
+python -m venv .venv
+# macOS / Linux: source .venv/bin/activate
+# Windows (PowerShell): .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+# Copy .env.example to .env, add GROQ_API_KEY if you want AI/voice
+python app.py
+```
+
+Open `http://127.0.0.1:5000`. Email/password sign-in works locally without Google or Groq keys. `.env` and the SQLite database are deliberately excluded from GitHub. Never commit your real API keys, Google OAuth credentials, `SECRET_KEY`, or users' data.
+
+## GitHub + Render deployment
+
+See **[DEPLOY_RENDER.md](DEPLOY_RENDER.md)** for step-by-step GitHub/Render setup, Blueprint deployment, production secrets, Google OAuth, storage, and feature availability.
+
+**Repository files are at the repository root** (do not upload an enclosing `codephantom/` folder). The included `render.yaml`, `.python-version`, and `requirements.txt` are ready for Render's Python runtime.
+
+- Build: `pip install --no-cache-dir -r requirements.txt`
+- Start: `gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 --access-logfile - --error-logfile - app:app`
+- Health: `/healthz`
+- Required production settings: `APP_ENV=production`, `SECRET_KEY` (Render Blueprint generates it), `GROQ_API_KEY` for AI/voice, `TRUST_PROXY=1`, `LOCAL_RUN=0`.
+
+## Features and configuration
+
+| Feature | Configuration / notes |
+|---|---|
+| Animated Sign In / Sign Up | Email/password accounts use SQLite, with optional Google OAuth |
+| AI coding modes / streamed answers | `GROQ_API_KEY`; Groq availability and model access are external |
+| Voice transcription | `GROQ_API_KEY`, browser microphone permission, HTTPS on Render |
+| Code & Run / tests / Trace | Docker sandbox **locally**, or an external isolated `JUDGE0_URL`; disabled without an executor |
+| Projects / Codebase X-Ray | ZIP upload (up to 25 MB ZIP with internal source quotas), GitHub import, source indexing |
+| Time Machine / Mission Mode | Save snapshots, propose changes, verify via recorded tests when an executor is available |
+| Practice / Labs | Some tasks require Groq and/or a functioning isolated code runner |
+| Saved snippets / projects / login | SQLite; use a paid Render persistent disk for durable data |
+| Request quotas | Per-worker memory by default; set `REDIS_URL` for shared limits when scaling |
+| Monitoring | `/healthz`; set `METRICS_TOKEN` to authorize `/api/metrics` |
+
+### Security notes
+
+- On Render/production the **local subprocess code runner is always disabled**, even if `LOCAL_RUN=1` is mistakenly set. Untrusted code must run in an isolated execution service.
+- The global request cap accommodates project ZIP uploads; ordinary requests and voice clips retain a 3 MiB limit. Internal project-file extraction is independently bounded.
+- `SECRET_KEY` must be configured in production. SQLite session epochs prevent old sign-in cookies from accidentally identifying a new account when an ephemeral database is recreated.
+- The app does not ask users for their Gmail passwords; Google login uses OAuth.
+- Camera and geolocation permissions remain blocked; microphone access is allowed only for this site's origin.
+
+## Technical components
+
+- **Backend:** `app.py`, `login.py`, `accounts.py`, `groq_client.py`, `sandbox.py`, `practice.py`, `projects.py`, `labs.py`, `tracer.py`, `xray.py`, `deps.py`.
+- **Frontend:** `templates/`, `static/` (JavaScript, CSS and animation frames).
+- **Deployment:** `requirements.txt`, `render.yaml`, `.python-version`, `Procfile`, `.env.example`, `.gitignore`.
+- **Testing:** `python -m unittest discover -s tests -v` (framework integration tests run if Flask dependencies are available).
+
+## Feature limitations
+
+1. The bundled Flask server is not a full production-scale coding execution platform. Native Render web services cannot run the Docker sandbox; standalone Judge0 supports single-file submissions. **Multi-file execution via Judge0 is not implemented**.
+2. The Free Render instance's filesystem is temporary. When its SQLite database disappears, registrations, saved snippets, projects, snapshots and Practice progress stored on the server disappear too. For real users, use a paid persistent disk mounted at `/var/data` and `DATABASE_PATH=/var/data/codephantom.db`, or migrate the data layer to a managed database.
+3. Google login requires separate OAuth consent configuration and an HTTPS redirect URI for the deployed domain.
+4. AI predictions are not verified test results. Observed outputs depend on a functioning execution backend.
+
+See [LOGIN_SETUP.md](LOGIN_SETUP.md) for authentication setup and [SECURITY.md](SECURITY.md) for deployment considerations.

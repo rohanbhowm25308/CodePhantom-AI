@@ -71,7 +71,7 @@
 
   /* ─────────── editor (Monaco, with textarea fallback) ─────────── */
   let buf = '';
-  let impl = { get: () => buf, set: v => { buf = v; }, lang() {}, goto() {}, mark() {}, clear() {}, theme() {} };
+  let impl = { get: () => buf, set: v => { buf = v; }, lang() {}, goto() {}, mark() {}, clear() {}, theme() {}, layout() {} };
   const ed = { get: () => impl.get(), set: v => impl.set(v), lang: l => impl.lang(l), goto: (n, m) => impl.goto(n, m), mark: (a, m) => impl.mark(a, m), clear: () => impl.clear(), theme: l => impl.theme(l) };
 
   function useFallback() {
@@ -103,14 +103,58 @@
           'editor.background':'#050506', 'editor.lineHighlightBackground':'#14090b', 'editorLineNumber.foreground':'#5a5550',
           'editorLineNumber.activeForeground':'#ff2b2b', 'editorCursor.foreground':'#ff2b2b', 'editor.selectionBackground':'#c0121f66' } });
         const e = monaco.editor.create(els.editor, { value: buf, language: MONACO[els.lang.value] || 'plaintext', theme: isLight() ? 'vs' : 'phantom', automaticLayout:true,
-          minimap:{ enabled:false }, fontSize:13, fontFamily:"'JetBrains Mono', Consolas, monospace", tabSize:4, scrollBeyondLastLine:false,
-          padding:{ top:10 }, renderLineHighlight:'line', smoothScrolling:true });
+          minimap:{ enabled:false }, fontSize:16, lineHeight:24, fontFamily:"'JetBrains Mono', Consolas, monospace", fontLigatures:false, letterSpacing:0,
+          tabSize:4, scrollBeyondLastLine:false, padding:{ top:10 }, renderLineHighlight:'none',
+          cursorStyle:'line', cursorWidth:2, cursorBlinking:'blink', smoothScrolling:true });
+
+        // Explicitly follow Monaco's *model position*. A custom landing-page pointer and
+        // asynchronously-loaded fonts can make the built-in caret appear out of place.
+        // Content widgets are positioned by Monaco at the current text column, and
+        // therefore track typing, arrows, clicks, wrapped lines, scroll and edits.
+        const editorNode = e.getDomNode();
+        const caret = document.createElement('span');
+        caret.className = 'cp-editor-caret';
+        caret.setAttribute('aria-hidden', 'true');
+        const caretWidget = {
+          getId: () => 'codephantom.synced-insertion-caret',
+          getDomNode: () => caret,
+          getPosition: () => ({
+            position: e.getPosition(),
+            preference: [monaco.editor.ContentWidgetPositionPreference.EXACT]
+          })
+        };
+        e.addContentWidget(caretWidget);
+        const syncCaret = () => {
+          const singleCaret = e.hasTextFocus() && e.getSelections().length === 1 &&
+            !els.editor.hidden && !els.viewCode.hidden;
+          editorNode.classList.toggle('cp-caret-synced', singleCaret);
+          caret.style.display = singleCaret ? 'block' : 'none';
+          if (singleCaret) {
+            caret.style.height = `${e.getOption(monaco.editor.EditorOption.lineHeight)}px`;
+            e.layoutContentWidget(caretWidget);
+          }
+        };
+        const queueCaret = () => requestAnimationFrame(syncCaret);
+        e.onDidChangeCursorPosition(queueCaret);
+        e.onDidChangeModelContent(queueCaret);
+        e.onDidScrollChange(queueCaret);
+        e.onDidLayoutChange(queueCaret);
+        e.onDidFocusEditorText(queueCaret);
+        e.onDidBlurEditorText(queueCaret);
+        // Recalculate glyph widths after the remote font is ready; stale widths cause
+        // cursors to visually drift away from the typed characters.
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => {
+            try { monaco.editor.remeasureFonts(); e.layout(); queueCaret(); } catch (_) {}
+          });
+        }
         e.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, runCode);
         impl = { get: () => e.getValue(), set: v => e.setValue(v), lang: l => monaco.editor.setModelLanguage(e.getModel(), MONACO[l] || 'plaintext'),
           goto: n => { try { e.revealLineInCenter(n); e.setPosition({ lineNumber:n, column:1 }); e.focus(); } catch (_) {} },
           mark: (lines, msg) => { try { monaco.editor.setModelMarkers(e.getModel(), 'cp', lines.map(n => ({ startLineNumber:n, endLineNumber:n, startColumn:1, endColumn:400, message: msg || 'Error', severity: monaco.MarkerSeverity.Error }))); } catch (_) {} },
           clear: () => { try { monaco.editor.setModelMarkers(e.getModel(), 'cp', []); } catch (_) {} },
-          theme: light => { try { monaco.editor.setTheme(light ? 'vs' : 'phantom'); } catch (_) {} } };
+          theme: light => { try { monaco.editor.setTheme(light ? 'vs' : 'phantom'); } catch (_) {} },
+          layout: () => { e.layout(); queueCaret(); } };
       }, bail);
     };
     document.head.appendChild(s);
@@ -141,6 +185,8 @@
       els[v].hidden = !(t === name || (split && (t === 'assist' || t === 'code')));
     });
     if (name === 'assist') updateCodeInfo();
+    // Monaco is created while this tab is hidden; measure again after it is displayed.
+    if (name === 'code' || split) requestAnimationFrame(() => impl.layout && impl.layout());
     if (hooks[name]) hooks[name]();
   }
   document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
@@ -477,10 +523,21 @@
     els.mic.classList.toggle('on', state === 'rec'); els.mic.classList.toggle('wait', state === 'busy');
     els.mic.disabled = state === 'busy'; els.mic.title = state === 'rec' ? 'Click to stop' : 'Speak your request';
   }
-  const MIC_FAIL = { NotAllowedError:'Microphone is blocked. Click the lock icon in the address bar, allow the microphone, then try again.',
-    SecurityError:'Microphone is blocked for this page.', NotFoundError:'No microphone was found on this computer.', NotReadableError:'The microphone is being used by another app.' };
+  const MIC_FAIL = {
+    NotAllowedError:'Microphone permission denied. In Edge, click the site information icon beside the address, open site permissions, set Microphone to Allow, and reload.',
+    SecurityError:'Microphone access is blocked by browser or site security settings.',
+    NotFoundError:'No microphone was found. Connect a microphone and check Windows input settings.',
+    NotReadableError:'The microphone could not be opened. Close other apps using it and check Windows microphone access.',
+    OverconstrainedError:'The selected microphone cannot use these recording settings. Try another microphone.',
+    AbortError:'Microphone recording was interrupted. Please try again.'
+  };
   async function startMic() {
     if (busy || recording || transcribing) return;
+    if (!window.isSecureContext) return voiceMsg('Microphone recording needs HTTPS, or a local address such as http://127.0.0.1:5000.', 'bad', 9000);
+    const policy = document.permissionsPolicy || document.featurePolicy;
+    if (policy && typeof policy.allowsFeature === 'function' && !policy.allowsFeature('microphone')) {
+      return voiceMsg('This page blocks microphone access in its Permissions-Policy. Restart the updated CODEPHANTOM server and reload.', 'bad', 9000);
+    }
     if (!navigator.mediaDevices || !window.MediaRecorder) return voiceMsg('This browser cannot record audio. Use a recent Chrome or Edge.', 'bad', 6000);
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
