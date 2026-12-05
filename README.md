@@ -565,30 +565,6 @@ Passionate about Artificial Intelligence, Machine Learning, Data Science, Full-S
 
 ---
 
-## 🤝 Contributions & Feedback
-
-Suggestions, feature requests, bug reports, and constructive feedback are welcome.
-
-If you find this project interesting or useful, consider giving the repository a ⭐.
-
----
-
-## 🙏 Acknowledgements
-
-- Groq
-- JDoodle
-- Google Cloud
-- Monaco Editor
-- Flask
-- Python
-- Render
-- GitHub
-- The open-source developer community
-
-The interface is inspired by the visual aesthetics of Itachi Uchiha from Naruto. This is an independent educational software project and is not affiliated with the franchise.
-
----
-
 # 👁️ CODEPHANTOM AI
 
 ### Every Language. Every Bug. Every Challenge.
