@@ -255,13 +255,13 @@
     // Keep controls clickable so an unavailable runner explains what needs configuring.
     els.runBtn.disabled = els.testBtn.disabled = running;
     const unavailable = !run.enabled
-      ? 'Execution service not configured. Add JUDGE0_URL and JUDGE0_RAPIDAPI_KEY to enable all 16 languages.'
-      : !can ? `${l} is not available in the configured runner. Check the Judge0 Extra CE language plan.` : '';
+      ? 'Execution service not configured. Add JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET to enable JDoodle.'
+      : !can ? `${l} is not available in the configured runner. Check your execution provider and language version.` : '';
     els.runBtn.title = unavailable || 'Run the selected program in the isolated execution service.';
     els.testBtn.title = unavailable || 'Run the test cases below against the selected program.';
     els.runInfo.textContent = unavailable || (run.backend === 'local'
       ? `Local runner · development only, NOT isolated · ${run.timeout} s limit · don't run code you don't trust`
-      : `Sandbox: ${run.backend} · ${run.timeout} s limit · network disabled`);
+      : run.backend === 'jdoodle' ? 'Sandbox: JDoodle · free plan: 20 shared credits/day · provider runtime limits' : `Sandbox: ${run.backend} · ${run.timeout} s limit · network disabled`);
     hooks.runState && hooks.runState();
   }
   async function loadRunStatus() {
@@ -270,7 +270,7 @@
   }
   function busyRun(on) { running = on; els.runBtn.textContent = on ? 'Running…' : 'Run'; updateRunAvailability(); }
 
-  const STATUS = { ok:['Finished', 'ok'], compile_error:['Compile error', 'bad'], runtime_error:['Runtime error', 'bad'], timeout:['Time limit exceeded', 'warn'], killed:['Killed (memory)', 'warn'] };
+  const STATUS = { output_only:['Output received · exit status not reported', 'warn'], ok:['Finished', 'ok'], compile_error:['Compile error', 'bad'], runtime_error:['Runtime error', 'bad'], timeout:['Time limit exceeded', 'warn'], killed:['Killed (memory)', 'warn'] };
   function errLines(text) {
     const seen = new Set(), max = ed.get().split('\n').length;
     for (const rx of [/File "[^"]*", line (\d+)/g, /(?:main\.(?:c|cpp|go|rs|js|php|rb|sh|py)|Main\.java):(\d+)/g, /\bline (\d+)\b/gi])
@@ -281,8 +281,8 @@
     const o = els.runOut; o.className = 'runout'; o.innerHTML = ''; els.errChips.innerHTML = ''; ed.clear();
     const [label, cls] = STATUS[r.status] || [r.status, 'warn'];
     o.appendChild(el('span', 'badge ' + cls, `${label}${r.exit_code != null ? ' · exit ' + r.exit_code : ''}${r.time_ms != null ? ' · ' + r.time_ms + ' ms' : ''}${r.memory_kb ? ' · ' + Math.round(r.memory_kb / 1024) + ' MB' : ''}`));
-    if (r.stdout) { o.appendChild(el('span', 'lbl', r.status === 'compile_error' ? '' : 'STDOUT')); o.appendChild(el('div', 'stdout', r.stdout)); }
-    if (r.stderr) { o.appendChild(el('span', 'lbl', r.status === 'compile_error' ? 'COMPILER OUTPUT' : 'STDERR')); o.appendChild(el('div', 'stderr', r.stderr)); }
+    if (r.stdout) { o.appendChild(el('span', 'lbl', r.combined_output ? 'PROVIDER OUTPUT (may include compiler errors)' : r.status === 'compile_error' ? '' : 'STDOUT')); o.appendChild(el('div', 'stdout', r.stdout)); }
+    if (r.stderr) { o.appendChild(el('span', 'lbl', r.combined_output ? 'PROVIDER ERROR OUTPUT' : r.status === 'compile_error' ? 'COMPILER OUTPUT' : 'STDERR')); o.appendChild(el('div', 'stderr', r.stderr)); }
     if (!r.stdout && !r.stderr) o.appendChild(el('div', 'muted', '(the program printed nothing)'));
     if (r.status !== 'ok' && r.stderr) {
       const lines = errLines(r.stderr), msg = r.stderr.trim().split('\n').pop().slice(0, 200);
@@ -294,7 +294,7 @@
   async function runCode() {
     if (running) return;
     if (!canRun(els.lang.value)) return showOutMsg(!run.enabled
-      ? 'Code execution is not configured. Add a Judge0 Extra CE URL and API key in your local .env or Render Environment.'
+      ? 'Code execution is not configured. Add JDoodle credentials in your local .env or Render Environment.'
       : `${els.lang.value} is not supported by the configured execution provider.`);
     const code = ed.get();
     if (!code.trim()) return showOutMsg('Write some code first.');
@@ -342,7 +342,7 @@
     const code = ed.get(); els.testResults.innerHTML = '';
     if (!canRun(els.lang.value)) {
       els.testResults.appendChild(el('div', 'summary bad', !run.enabled
-        ? 'Code execution is not configured. Add Judge0 Extra CE credentials to enable real test runs.'
+        ? 'Code execution is not configured. Add JDoodle credentials to enable real test runs.'
         : `${els.lang.value} is not supported by the configured execution provider.`));
       return;
     }

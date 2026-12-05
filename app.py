@@ -460,7 +460,7 @@ def run_tests():
             r = sandbox.execute(d["language"], d["code"], str(t.get("input", "")))
             if r["status"] == "compile_error":          # no point running the rest
                 return jsonify(compile_error=r, passed=0, total=len(tests), results=[])
-            ok = r["status"] == "ok" and _norm(r["stdout"]) == _norm(exp)
+            ok = sandbox.output_matches(r, exp)
             passed += ok
             results.append(dict(index=i, passed=ok, status=r["status"], expected=exp, stdout=r["stdout"],
                                 stderr=r["stderr"], time_ms=r.get("time_ms")))

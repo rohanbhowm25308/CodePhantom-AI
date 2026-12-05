@@ -66,28 +66,13 @@ For durable SQLite storage:
 
 Adding a disk doesn't recover accounts created on the ephemeral free service. If you need scalable persistence, a proper PostgreSQL migration is a separate change; the included app uses SQLite and does **not** support `DATABASE_URL` directly.
 
-## Step 5 — Enable all 16 language runners
+## Step 5 — Enable code execution with JDoodle (free plan)
 
-On Render's native Python Web Service, the project's local Docker and subprocess runners are intentionally unavailable. To run C, C++, Java, C#, Go, Rust, PHP, Ruby, Swift, Kotlin, SQL, R, TypeScript, Python, JavaScript and Bash, connect an isolated Judge0 provider.
+Use the free JDoodle Compiler API, which maps all 16 selector languages to its single-file runtimes. See [JDOODLE_SETUP.md](JDOODLE_SETUP.md) for complete instructions, runtime caveats, and tests.
 
-**Recommended: Judge0 Extra CE on RapidAPI**
+In Render > CodePhantom-AI > Environment, add `RUN_BACKEND=jdoodle`, `JDOODLE_CLIENT_ID`, and `JDOODLE_CLIENT_SECRET`. Remove unused Judge0 configuration. Keep your Groq, Google OAuth and Flask secret settings intact. Save and deploy. Do not enable local execution on a public server. On an existing service, edit the environment manually; updating render.yaml alone is not enough.
 
-1. Open the [Judge0 Extra CE RapidAPI page](https://rapidapi.com/judge0-official/api/judge0-extra-ce) and subscribe to a plan that fits your testing volume. Check the current quota and price before selecting a plan; provider limits can change.
-2. Copy your RapidAPI application key from the RapidAPI dashboard.
-3. In Render → CodePhantom-AI → Environment, add:
-
-   | Key | Value |
-   |---|---|
-   | `JUDGE0_URL` | `https://judge0-extra-ce.p.rapidapi.com` |
-   | `JUDGE0_RAPIDAPI_HOST` | `judge0-extra-ce.p.rapidapi.com` |
-   | `JUDGE0_RAPIDAPI_KEY` | Your private RapidAPI key |
-
-4. Save and redeploy. The `/api/run/status` endpoint should then report the Judge0 backend and the languages supported by the provider.
-5. Test each language with a small program before relying on it. If the provider plan or runtime list does not include a language, CODEPHANTOM AI will show the provider's error rather than claiming the code ran.
-
-For local development, put the same three values in your untracked `.env` file. If you run your own Judge0 instance, set `JUDGE0_URL` to its base URL and use `JUDGE0_TOKEN` if that instance requires it instead of RapidAPI credentials.
-
-The app submits code to Judge0 and polls the returned submission token; it does not rely on the optional `wait=true` behavior. Judge0 provides isolated compilation/execution and resource limits. This integration supports **single-file execution**; multi-file project execution still needs a separately configured sandbox workflow. Never expose an unprotected code executor to the public internet.
+The free API has 20 credits per day shared by all users of these credentials. Do not enable paid upgrades if you require a zero-cost demo. Normal single-file runs use one credit each; tests and traces can consume additional runs. A provider response may contain combined program/compiler output without exit metadata. The UI labels that accurately; assertion-only tests and some verification-dependent workflows may need a different backend. See the setup guide.
 
 ## Step 6 — Microphone / voice
 
@@ -100,7 +85,7 @@ Render serves the site over HTTPS, which permits browser microphone requests. Th
 - Registration, login, logout, and refresh work. Free-plan user data is ephemeral.
 - The workspace loads its styles, animation frames, and toolbar.
 - The microphone permission prompt appears; test a short phrase with a valid Groq key.
-- `/api/run/status` (while logged in) reports whether an executor is enabled. Without Judge0, the run button should be unavailable, not allowed to execute untrusted code on Render.
+- `/api/run/status` (while logged in) reports whether an executor is enabled. Without a configured execution provider, the run button should be unavailable, not allowed to execute untrusted code on Render.
 - Check Render logs for startup failures or missing environment variables.
 
 ## Troubleshooting
@@ -112,7 +97,7 @@ Render serves the site over HTTPS, which permits browser microphone requests. Th
 | Sign-in data disappears | Expected on Free Render; use persistent storage on paid plan |
 | Google sign-in fails | OAuth client settings, exact HTTPS callback URL, valid credentials |
 | AI says key missing | Set `GROQ_API_KEY` in Render Environment |
-| Code & Run unavailable | Expected unless external Judge0 is configured |
+| Code & Run unavailable | Expected unless an external execution provider is configured |
 | Microphone blocked | HTTPS, browser permission, OS microphone access, Groq key |
 | ZIP upload gets 413 | File ZIP >25 MB (plus request overhead), oversized other requests, or reverse proxy setting |
 
@@ -120,11 +105,11 @@ Render serves the site over HTTPS, which permits browser microphone requests. Th
 
 ## Code & Run toolbar after this update
 
-- **Run / Run tests:** use the configured execution backend. If Judge0 is not configured, the buttons show a useful explanation instead of silently doing nothing. Test cases require expected output and input fields.
+- **Run / Run tests:** use the configured execution backend. If an execution provider is not configured, the buttons show a useful explanation instead of silently doing nothing. Test cases require expected output and input fields.
 - **Trace:** executes Python's instrumented program (Python only) through the active code runner; a working provider is required on Render.
 - **AI tests:** calls Groq using `GROQ_API_KEY`; model output is suggested tests, not proof they pass.
 - **Save / Snippets:** save and manage code snippets; user must be signed in, and Render's free ephemeral database will not preserve them reliably across redeploys.
 - **Full screen:** expands the editor pane; escape or the exit button returns to the normal workspace.
 - **Simple editor:** toggles between Monaco and a plain text editor. Changes are synchronized on switching.
 
-These controls are included and their event handlers are wired, but **Google OAuth, Groq, Judge0, and persistent database behavior must be tested with your real credentials/services.** The ZIP contains no live secrets.
+These controls are included and their event handlers are wired, but **Google OAuth, Groq, live JDoodle execution, and persistent database behavior must be tested with your real credentials/services.** The ZIP contains no live secrets.

@@ -69,7 +69,7 @@ def _run(lang, code, stdin=""):
 
 def _need_runner(lang):
     if not sandbox.backend() or lang.lower() not in sandbox.languages():
-        raise ApiError(f"Running {lang} is not enabled on this server (Docker, Judge0 or the local runner is needed).", 503)
+        raise ApiError(f"Running {lang} is not enabled on this server (JDoodle, Judge0, Docker or the development runner is needed).", 503)
 
 
 # ═════════════════════ Phantom Proof Mode ═════════════════════
@@ -91,7 +91,7 @@ def run_defined_tests(lang, code, mode, tests):
             passed, actual = r["status"] == "ok", (r["stdout"] or r["stderr"])
         else:
             r = _run(lang, code, str(t.get("input", "")))
-            passed, actual = r["status"] == "ok" and norm(r["stdout"]) == norm(t.get("expected", "")), r["stdout"]
+            passed, actual = sandbox.output_matches(r, t.get("expected", "")), r["stdout"]
         if r["status"] == "compile_error":
             return [], r
         results.append({"index": i, "name": str(t.get("name") or f"Test {i}")[:80], "category": t.get("category", "normal"), "mode": mode, "input": str(t.get("input", ""))[:600],
@@ -401,7 +401,7 @@ def pass_count(lang, code, tests):
     n = 0
     for t in tests:
         r = _run(lang, code, str(t.get("input", "")))
-        n += r["status"] == "ok" and norm(r["stdout"]) == norm(t.get("expected", ""))
+        n += sandbox.output_matches(r, t.get("expected", ""))
     return n
 
 

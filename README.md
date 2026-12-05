@@ -4,7 +4,7 @@
 
 CODEPHANTOM AI is an AI-powered developer workspace built with Flask, Groq, HTML/CSS/JavaScript, Monaco, and SQLite. It includes streamed coding assistance, program explanations, debugging and refactoring workflows, a code editor, Practice, multi-file Projects, Time Machine, Codebase X-Ray, Mission Mode, security-related Labs, evidence tagging, and an animated black-and-red sign-in experience.
 
-> **Deployment note:** This project can be **hosted** on Render, but not every feature is automatically available on the free plan. AI and voice require a valid Groq key. Code execution requires an external isolated Judge0 service (Render native Python web services cannot use the project's local Docker runner). Persistent accounts, snippets, and project history require persistent storage; the included Render free-plan demo uses ephemeral SQLite, which **loses saved data on restarts and redeploys**.
+> **Deployment note:** This project can be **hosted** on Render, but not every feature is automatically available on the free plan. AI and voice require a valid Groq key. Code execution requires an external isolated execution service (JDoodle or Judge0) (Render native Python web services cannot use the project's local Docker runner). Persistent accounts, snippets, and project history require persistent storage; the included Render free-plan demo uses ephemeral SQLite, which **loses saved data on restarts and redeploys**.
 
 ## Quick start (local development)
 
@@ -39,7 +39,7 @@ See **[DEPLOY_RENDER.md](DEPLOY_RENDER.md)** for step-by-step GitHub/Render setu
 | Animated Sign In / Sign Up | Email/password accounts use SQLite, with optional Google OAuth |
 | AI coding modes / streamed answers | `GROQ_API_KEY`; Groq availability and model access are external |
 | Voice transcription | `GROQ_API_KEY`, browser microphone permission, HTTPS on Render |
-| Code & Run / tests / Trace | Docker sandbox **locally**, or Judge0 Extra CE (`JUDGE0_URL`, `JUDGE0_RAPIDAPI_HOST`, `JUDGE0_RAPIDAPI_KEY`) for all 16 languages |
+| Code & Run / tests / Trace | Docker sandbox **locally**, or JDoodle (`JDOODLE_CLIENT_ID`, `JDOODLE_CLIENT_SECRET`) for the 16 mapped languages; Judge0 remains optional |
 | Projects / Codebase X-Ray | ZIP upload (up to 25 MB ZIP with internal source quotas), GitHub import, source indexing |
 | Time Machine / Mission Mode | Save snapshots, propose changes, verify via recorded tests when an executor is available |
 | Practice / Labs | Some tasks require Groq and/or a functioning isolated code runner |
@@ -58,14 +58,14 @@ See **[DEPLOY_RENDER.md](DEPLOY_RENDER.md)** for step-by-step GitHub/Render setu
 ## Technical components
 
 - **Backend:** `app.py`, `login.py`, `accounts.py`, `groq_client.py`, `sandbox.py`, `practice.py`, `projects.py`, `labs.py`, `tracer.py`, `xray.py`, `deps.py`.
-- **Hosted code runner:** Judge0 Extra CE through RapidAPI; configure `JUDGE0_URL`, `JUDGE0_RAPIDAPI_HOST`, and `JUDGE0_RAPIDAPI_KEY` in Render Environment.
+- **Hosted code runner:** JDoodle free compiler API; configure `RUN_BACKEND=jdoodle`, `JDOODLE_CLIENT_ID`, and `JDOODLE_CLIENT_SECRET` in Render Environment.
 - **Frontend:** `templates/`, `static/` (JavaScript, CSS and animation frames).
 - **Deployment:** `requirements.txt`, `render.yaml`, `.python-version`, `Procfile`, `.env.example`, `.gitignore`.
 - **Testing:** `python -m unittest discover -s tests -v` (framework integration tests run if Flask dependencies are available).
 
 ## Feature limitations
 
-1. The bundled Flask server is not a full production-scale coding execution platform. Native Render web services cannot run the local Docker/subprocess sandbox. Configure Judge0 Extra CE to enable remote execution; provider quotas and available runtimes depend on the plan. **Multi-file execution via Judge0 is not implemented**.
+1. The bundled Flask server is not a full production-scale coding execution platform. Native Render web services cannot run the local Docker/subprocess sandbox. Configure JDoodle for remote execution; the free API has 20 shared credits/day. Provider runtimes and quotas may change. **Multi-file execution via remote providers is not implemented**.
 2. The Free Render instance's filesystem is temporary. When its SQLite database disappears, registrations, saved snippets, projects, snapshots and Practice progress stored on the server disappear too. For real users, use a paid persistent disk mounted at `/var/data` and `DATABASE_PATH=/var/data/codephantom.db`, or migrate the data layer to a managed database.
 3. Google login requires separate OAuth consent configuration and an HTTPS redirect URI for the deployed domain.
 4. AI predictions are not verified test results. Observed outputs depend on a functioning execution backend.
@@ -74,4 +74,4 @@ See [LOGIN_SETUP.md](LOGIN_SETUP.md) for authentication setup and [SECURITY.md](
 
 ### Toolbar and remote execution update
 
-The **Simple Editor** button now switches between Monaco and the textarea editor. Run and Run Tests display useful configuration errors when no code runner is available. Remote Judge0 execution now uses asynchronous submissions and polls for results instead of requiring `wait=true`. See [DEPLOY_RENDER.md](DEPLOY_RENDER.md) for the RapidAPI configuration and each button's requirements.
+The **Simple Editor** button now switches between Monaco and the textarea editor. Run and Run Tests display useful configuration errors when no code runner is available. Remote Judge0 execution now uses asynchronous submissions and polls for results instead of requiring `wait=true`. JDoodle is the recommended free-plan runner; see [DEPLOY_RENDER.md](DEPLOY_RENDER.md) and [JDOODLE_SETUP.md](JDOODLE_SETUP.md) for setup, quotas and limitations.

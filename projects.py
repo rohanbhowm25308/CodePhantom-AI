@@ -219,7 +219,7 @@ def run_project_tests(files, entry, tests, limit=8):
         r = sandbox.execute_files(lang, files, entry, str(t.get("stdin", "")))
         if r["status"] == "compile_error":
             return {"compile_error": r, "passed": 0, "total": len(tests[:limit]), "results": []}
-        ok = r["status"] == "ok" and norm(r["stdout"]) == norm(t.get("expected", ""))
+        ok = sandbox.output_matches(r, t.get("expected", ""))
         passed += ok
         results.append({"index": i, "name": t.get("name") or f"Test {i}", "passed": ok, "status": r["status"], "stdin": str(t.get("stdin", ""))[:500],
                         "expected": str(t.get("expected", ""))[:2000], "actual": r["stdout"][:2000], "stderr": r["stderr"][:1500], "time_ms": r.get("time_ms")})

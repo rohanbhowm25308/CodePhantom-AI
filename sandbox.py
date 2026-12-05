@@ -1,8 +1,9 @@
 """Isolated code execution for CODEPHANTOM AI.
 
-Two back-ends, chosen automatically:
-  1. Judge0   -> set JUDGE0_URL (and JUDGE0_TOKEN if your instance needs one)
-  2. Docker   -> every run is a throw-away container with NO network, capped CPU / memory /
+Back-ends, chosen automatically (or select RUN_BACKEND=jdoodle):
+  1. JDoodle  -> set JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET
+  2. Judge0   -> set JUDGE0_URL (and JUDGE0_TOKEN if your instance needs one)
+  3. Docker   -> every run is a throw-away container with NO network, capped CPU / memory /
                  processes / time, read-only root filesystem, all capabilities dropped and an
                  unprivileged user. Code never runs inside the Flask process.
 If neither is available, running is disabled and the UI says so.
@@ -52,6 +53,19 @@ JUDGE0_IDS = {
 }
 
 
+# JDoodle REST single-file runtimes. Version index is the provider's list position,
+# not the language's release number. Overrides are optional; see JDoodle's docs.
+JDOODLE_LANGS = {
+    "python": ("python3", "6"), "javascript": ("nodejs", "7"),
+    "typescript": ("typescript", "1"), "java": ("java", "6"),
+    "c": ("c", "7"), "c++": ("cpp17", "3"), "c#": ("csharp", "6"),
+    "go": ("go", "6"), "rust": ("rust", "6"), "php": ("php", "6"),
+    "ruby": ("ruby", "6"), "swift": ("swift", "6"), "kotlin": ("kotlin", "5"),
+    "sql": ("sql", "6"), "r": ("r", "6"), "bash": ("bash", "6"),
+}
+JDOODLE_EXECUTE_URL = "https://api.jdoodle.com/v1/execute"
+
+
 # ── Local runner: for developing on YOUR OWN machine only. NOT isolated (no memory cap, no network block). ──
 EXE = ".exe" if os.name == "nt" else ""
 LOCAL_LANGS = {   # tool that must exist on PATH (None = always available)
@@ -70,7 +84,7 @@ LOCAL_LANGS = {   # tool that must exist on PATH (None = always available)
 
 def _local_allowed() -> bool:
     # Never expose the development subprocess runner on Render or production.
-    # It has no container isolation; use a separate Judge0 service instead.
+    # It has no container isolation; use a separate isolated service instead.
     if os.getenv("APP_ENV", "development").lower() == "production" or os.getenv("RENDER") == "true":
         return False
     flag = os.getenv("LOCAL_RUN", "auto").lower()
@@ -165,7 +179,22 @@ def _judge0_ready() -> bool:
     return True
 
 
+def _jdoodle_ready() -> bool:
+    return bool(os.getenv("JDOODLE_CLIENT_ID", "").strip() and
+                os.getenv("JDOODLE_CLIENT_SECRET", "").strip())
+
+
 def backend():
+    selected = os.getenv("RUN_BACKEND", "auto").strip().lower()
+    # An explicit choice never silently falls back to another (possibly paid) provider.
+    if selected == "jdoodle":
+        return "jdoodle" if _jdoodle_ready() else None
+    if selected == "judge0":
+        return "judge0" if _judge0_ready() else None
+    if selected not in ("auto", ""):
+        return None
+    if _jdoodle_ready():
+        return "jdoodle"
     if _judge0_ready():
         return "judge0"
     if _docker_ok():
@@ -175,6 +204,8 @@ def backend():
 
 def languages():
     b = backend()
+    if b == "jdoodle":
+        return sorted(JDOODLE_LANGS)
     if b == "judge0":
         return sorted(JUDGE0_IDS)
     if b == "docker":
@@ -375,12 +406,100 @@ def _run_judge0(lang, code, stdin):
         raise SandboxError(f"Judge0 returned an invalid response: {e}")
 
 
+# ───────────────────────── JDoodle ─────────────────────────
+def _jdoodle_int(value):
+    try:
+        if isinstance(value, bool):
+            return None
+        return int(value) if value not in (None, "") else None
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def _jdoodle_error(code):
+    if code in (401, 403):
+        return SandboxError("JDoodle credentials were not accepted. Check JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET.")
+    if code == 429:
+        return SandboxError("JDoodle daily credits are exhausted or the service is rate limited. Free credits reset at 00:00 UTC. No paid fallback was attempted.")
+    return SandboxError(f"JDoodle rejected the execution request (status {code}). Check the provider's language/version support and service availability.")
+
+
+def _run_jdoodle(lang, code, stdin):
+    language, default_version = JDOODLE_LANGS[lang]
+    version = os.getenv("JDOODLE_VERSION_" + language.upper(), default_version).strip()
+    if not version.isdigit():
+        raise SandboxError("Invalid JDoodle version index; use a numeric index from the provider's language list.")
+    payload = {"clientId": os.environ["JDOODLE_CLIENT_ID"].strip(),
+               "clientSecret": os.environ["JDOODLE_CLIENT_SECRET"].strip(),
+               "script": code, "stdin": stdin, "language": language,
+               "versionIndex": version}
+    # Send only submitted code/input and the provider's own credentials. No app secrets,
+    # extra credit features, network flag, retries, or redirects.
+    try:
+        response = requests.post(JDOODLE_EXECUTE_URL, json=payload,
+                                 timeout=(5, 55), allow_redirects=False)
+    except requests.Timeout:
+        raise SandboxError("JDoodle did not respond in time. Check your remaining credits before retrying.") from None
+    except requests.RequestException:
+        raise SandboxError("Could not reach JDoodle. Check the execution service and try again.") from None
+    if not response.ok or not 200 <= response.status_code < 300:
+        raise _jdoodle_error(response.status_code)
+    try:
+        result = response.json()
+    except (ValueError, TypeError):
+        raise SandboxError("JDoodle returned an invalid response.") from None
+    if not isinstance(result, dict):
+        raise SandboxError("JDoodle returned an invalid response.")
+    status_code = _jdoodle_int(result.get("statusCode"))
+    if status_code is not None and status_code != 200:
+        raise _jdoodle_error(status_code)
+    if result.get("error"):
+        # Do not echo provider diagnostics containing request credentials to the browser.
+        raise SandboxError("JDoodle returned an execution-service error. Check your credentials, credits and runtime selection.")
+    if not isinstance(result.get("output"), str):
+        raise SandboxError("JDoodle did not return program output.")
+    output = result["output"]
+    exit_code = _jdoodle_int(result.get("exitCode", result.get("exit_code")))
+    # JDoodle's REST API may return combined output with HTTP 200 even for a failed
+    # program. Never invent a successful process exit. Use explicit metadata if present.
+    compiled = _jdoodle_int(result.get("compilationStatus"))
+    success = result.get("isExecutionSuccess")
+    if compiled == 1 or result.get("isCompiled") is False:
+        status = "compile_error"
+    elif success is False or (exit_code is not None and exit_code != 0):
+        status = "runtime_error"
+    elif success is True or exit_code == 0:
+        status = "ok"
+    else:
+        status = "output_only"
+    try:
+        time_ms = max(0, int(float(result["cpuTime"]) * 1000))
+    except (KeyError, ValueError, TypeError, OverflowError):
+        time_ms = None
+    return dict(status=status, stdout=_clip(output) if status in ("ok", "output_only") else "",
+                stderr=_clip(output) if status in ("compile_error", "runtime_error") else "",
+                exit_code=exit_code, time_ms=time_ms, memory_kb=_jdoodle_int(result.get("memory")),
+                provider="jdoodle", combined_output=True)
+
+
+def output_matches(result, expected):
+    """Check actual reported text, not a guessed process exit code.
+
+    Output-only providers can verify a nonempty expected output, but cannot prove
+    a silent test or an assertion-only test succeeded without exit metadata.
+    """
+    def normalize(text):
+        return "\n".join(line.rstrip() for line in str(text).replace("\r\n", "\n").split("\n")).strip()
+    expected = normalize(expected)
+    return (result["status"] == "ok" or (result["status"] == "output_only" and bool(expected))) and normalize(result["stdout"]) == expected
+
+
 # ───────────────────────── public API ─────────────────────────
 def execute(language: str, code: str, stdin: str = "", max_out: int = None, max_code: int = None):
     lang = language.strip().lower()
     b = backend()
     if not b:
-        raise SandboxError("Code execution is not configured. Set JUDGE0_URL and JUDGE0_RAPIDAPI_KEY for hosted Judge0, or enable Docker for local development.")
+        raise SandboxError("Code execution is not configured. Add JDOODLE_CLIENT_ID and JDOODLE_CLIENT_SECRET in your local .env or Render Environment (or configure Judge0 / local Docker).")
     if lang not in languages():
         raise SandboxError(f"Running {language} is not enabled on this server.")
     if len(code) > (max_code or MAX_CODE):
@@ -389,6 +508,8 @@ def execute(language: str, code: str, stdin: str = "", max_out: int = None, max_
         raise SandboxError("The sandbox is busy. Try again in a few seconds.")
     _tl.limit = max_out or MAX_OUT
     try:
+        if b == "jdoodle":
+            return _run_jdoodle(lang, code, stdin[:MAX_STDIN])
         if b == "judge0":
             return _run_judge0(lang, code, stdin[:MAX_STDIN])
         if b == "docker":
@@ -426,8 +547,8 @@ def execute_files(language: str, files: dict, entry: str, stdin: str = "", max_o
     b = backend()
     if not b or lang not in languages():
         raise SandboxError(f"Running {language} is not enabled on this server.")
-    if b == "judge0":
-        raise SandboxError("Running multi-file projects needs Docker or the local runner (Judge0 runs one file only).")
+    if b in ("judge0", "jdoodle"):
+        raise SandboxError("This hosted runner supports single-file execution in CODEPHANTOM AI. Multi-file project execution needs local Docker or a separately implemented isolated project runner.")
     if not _slots.acquire(timeout=10):
         raise SandboxError("The sandbox is busy. Try again in a few seconds.")
     _tl.limit = max_out or MAX_OUT

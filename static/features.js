@@ -174,7 +174,7 @@
     if (els.lang.value !== 'Python') return flash('Trace currently supports Python only. Select Python, then click Trace.');
     if (!CP.canRun('python')) {
       const P = $('#tracePanel'); P.hidden = false; P.innerHTML = '';
-      P.appendChild(el('div', 'bad', 'Python tracing needs an execution provider. Configure Judge0 Extra CE in .env or Render Environment, then retry.'));
+      P.appendChild(el('div', 'bad', 'Python tracing needs an execution provider. Configure JDoodle in .env or Render Environment, then retry.'));
       return;
     }
     if (!ed.get().trim()) return flash('Write some Python code first.');
@@ -185,7 +185,7 @@
   });
   CP.hooks.runState = () => {
     const b = $('#traceBtn'); b.disabled = b.dataset.busy === '1';
-    b.title = CP.canRun('python') ? 'Step through Python execution with real variable values' : 'Requires Python execution support from Judge0 or a local Python runner';
+    b.title = CP.canRun('python') ? 'Step through Python execution with real variable values' : 'Requires Python execution support from JDoodle, Judge0 or a local Python runner';
   };
 
   /* ═════════ AI tests + dependency check ═════════ */
