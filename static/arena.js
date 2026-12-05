@@ -70,20 +70,58 @@
   const isLight = () => document.documentElement.dataset.theme === 'light';
 
   /* ─────────── editor (Monaco, with textarea fallback) ─────────── */
-  let buf = '';
+  let buf = '', simpleEditor = false, fallbackKeysBound = false;
   let impl = { get: () => buf, set: v => { buf = v; }, lang() {}, goto() {}, mark() {}, clear() {}, theme() {}, layout() {} };
-  const ed = { get: () => impl.get(), set: v => impl.set(v), lang: l => impl.lang(l), goto: (n, m) => impl.goto(n, m), mark: (a, m) => impl.mark(a, m), clear: () => impl.clear(), theme: l => impl.theme(l) };
+  const fallbackGoto = n => {
+    const ta = els.codeFallback, ls = ta.value.split('\n'); let pos = 0;
+    for (let i = 0; i < n - 1 && i < ls.length; i++) pos += ls[i].length + 1;
+    ta.focus(); ta.setSelectionRange(pos, pos + (ls[n - 1] || '').length);
+  };
+  const ed = {
+    get: () => simpleEditor ? els.codeFallback.value : impl.get(),
+    set: v => { impl.set(v); if (simpleEditor) els.codeFallback.value = v; },
+    lang: l => impl.lang(l),
+    goto: (n, m) => simpleEditor ? fallbackGoto(n) : impl.goto(n, m),
+    mark: (a, m) => impl.mark(a, m), clear: () => impl.clear(), theme: l => impl.theme(l),
+    layout: () => impl.layout && impl.layout()
+  };
 
   function useFallback() {
     if (impl.fallback) return;
-    els.editor.hidden = true; els.codeFallback.hidden = false; els.codeFallback.value = impl.get();
-    els.codeFallback.addEventListener('keydown', e => {
-      if (e.key === 'Tab') { e.preventDefault(); els.codeFallback.setRangeText('    ', els.codeFallback.selectionStart, els.codeFallback.selectionEnd, 'end'); }
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCode(); }
-    });
+    const currentValue = simpleEditor ? els.codeFallback.value : impl.get();
+    els.editor.hidden = true; els.codeFallback.hidden = false; els.codeFallback.value = currentValue;
+    if (!fallbackKeysBound) {
+      els.codeFallback.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { e.preventDefault(); els.codeFallback.setRangeText('    ', els.codeFallback.selectionStart, els.codeFallback.selectionEnd, 'end'); }
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCode(); }
+      });
+      fallbackKeysBound = true;
+    }
     const ta = els.codeFallback;
     impl = { fallback: true, get: () => ta.value, set: v => { ta.value = v; }, lang() {}, clear() {}, mark() {}, theme() {},
-      goto(n) { const ls = ta.value.split('\n'); let s = 0; for (let i = 0; i < n - 1 && i < ls.length; i++) s += ls[i].length + 1; ta.focus(); ta.setSelectionRange(s, s + (ls[n - 1] || '').length); } };
+      goto: fallbackGoto, layout() {} };
+    simpleEditor = true;
+  }
+
+  function toggleSimpleEditor() {
+    if (impl.fallback) return true; // Monaco failed to load; textarea is already active.
+    if (!simpleEditor) {
+      els.codeFallback.value = impl.get();
+      els.editor.hidden = true; els.codeFallback.hidden = false; simpleEditor = true;
+      if (!fallbackKeysBound) {
+        els.codeFallback.addEventListener('keydown', e => {
+          if (e.key === 'Tab') { e.preventDefault(); els.codeFallback.setRangeText('    ', els.codeFallback.selectionStart, els.codeFallback.selectionEnd, 'end'); }
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); runCode(); }
+        });
+        fallbackKeysBound = true;
+      }
+      requestAnimationFrame(() => els.codeFallback.focus());
+    } else {
+      impl.set(els.codeFallback.value);
+      els.codeFallback.hidden = true; els.editor.hidden = false; simpleEditor = false;
+      requestAnimationFrame(() => { ed.layout(); if (window.monaco) { try { els.editor.querySelector('.monaco-editor')?.focus(); } catch (_) {} } });
+    }
+    return simpleEditor;
   }
 
   function initEditor() {
@@ -214,11 +252,16 @@
   }
   function updateRunAvailability() {
     const l = els.lang.value, can = canRun(l);
-    els.runBtn.disabled = els.testBtn.disabled = !can || running;
-    els.runInfo.textContent = !run.enabled ? 'Running code is off on this server — see README (Docker or Judge0).'
-      : !can ? `${l} cannot be run on this server. AI features still work.`
-      : run.backend === 'local' ? `Local runner · development only, NOT isolated · ${run.timeout} s limit · don't run code you don't trust`
-      : `Sandbox: ${run.backend} · ${run.timeout} s limit · no network access`;
+    // Keep controls clickable so an unavailable runner explains what needs configuring.
+    els.runBtn.disabled = els.testBtn.disabled = running;
+    const unavailable = !run.enabled
+      ? 'Execution service not configured. Add JUDGE0_URL and JUDGE0_RAPIDAPI_KEY to enable all 16 languages.'
+      : !can ? `${l} is not available in the configured runner. Check the Judge0 Extra CE language plan.` : '';
+    els.runBtn.title = unavailable || 'Run the selected program in the isolated execution service.';
+    els.testBtn.title = unavailable || 'Run the test cases below against the selected program.';
+    els.runInfo.textContent = unavailable || (run.backend === 'local'
+      ? `Local runner · development only, NOT isolated · ${run.timeout} s limit · don't run code you don't trust`
+      : `Sandbox: ${run.backend} · ${run.timeout} s limit · network disabled`);
     hooks.runState && hooks.runState();
   }
   async function loadRunStatus() {
@@ -249,7 +292,10 @@
   function showOutMsg(msg) { els.runOut.className = 'runout'; els.runOut.innerHTML = ''; els.runOut.appendChild(el('span', 'badge warn', msg)); }
 
   async function runCode() {
-    if (running || els.runBtn.disabled) return;
+    if (running) return;
+    if (!canRun(els.lang.value)) return showOutMsg(!run.enabled
+      ? 'Code execution is not configured. Add a Judge0 Extra CE URL and API key in your local .env or Render Environment.'
+      : `${els.lang.value} is not supported by the configured execution provider.`);
     const code = ed.get();
     if (!code.trim()) return showOutMsg('Write some code first.');
     busyRun(true); els.runOut.className = 'runout muted'; els.runOut.textContent = 'Running in sandbox…';
@@ -292,8 +338,14 @@
     });
   }
   els.testBtn.addEventListener('click', async () => {
-    if (running || els.testBtn.disabled) return;
+    if (running) return;
     const code = ed.get(); els.testResults.innerHTML = '';
+    if (!canRun(els.lang.value)) {
+      els.testResults.appendChild(el('div', 'summary bad', !run.enabled
+        ? 'Code execution is not configured. Add Judge0 Extra CE credentials to enable real test runs.'
+        : `${els.lang.value} is not supported by the configured execution provider.`));
+      return;
+    }
     if (!code.trim()) return els.testResults.appendChild(el('div', 'summary bad', 'Write some code first.'));
     const usable = usableTests();
     if (!usable.length) return els.testResults.appendChild(el('div', 'summary bad', 'Fill in at least one test case (input and expected output).'));
@@ -605,7 +657,7 @@
   window.addEventListener('beforeunload', saveDraft);
 
   /* ─────────── public handle for features.js ─────────── */
-  window.CP = { $, el, esc, els, ed, MODES, LANGS, STARTER, EXT, FENCE, hooks, tests, usage, jget, jset, post, md, flash, setMode, showTab, send, runTurn, runCode,
+  window.CP = { $, el, esc, els, ed, MODES, LANGS, STARTER, EXT, FENCE, hooks, tests, usage, jget, jset, post, md, flash, setMode, showTab, send, runTurn, runCode, toggleSimpleEditor,
     extraCommands: [], renderTestRows, renderTestResults, usableTests, setLanguage, canRun, updateCodeInfo, exportReport, isLight, STATUS,
     get turns() { return turns; }, get lastRun() { return lastRun; }, get mode() { return mode; }, get current() { return current; }, get busy() { return busy; },
     get attached() { return attached; }, set attached(v) { attached = v; updateCodeInfo(); }, actions: {} };

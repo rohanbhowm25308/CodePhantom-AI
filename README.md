@@ -39,7 +39,7 @@ See **[DEPLOY_RENDER.md](DEPLOY_RENDER.md)** for step-by-step GitHub/Render setu
 | Animated Sign In / Sign Up | Email/password accounts use SQLite, with optional Google OAuth |
 | AI coding modes / streamed answers | `GROQ_API_KEY`; Groq availability and model access are external |
 | Voice transcription | `GROQ_API_KEY`, browser microphone permission, HTTPS on Render |
-| Code & Run / tests / Trace | Docker sandbox **locally**, or an external isolated `JUDGE0_URL`; disabled without an executor |
+| Code & Run / tests / Trace | Docker sandbox **locally**, or Judge0 Extra CE (`JUDGE0_URL`, `JUDGE0_RAPIDAPI_HOST`, `JUDGE0_RAPIDAPI_KEY`) for all 16 languages |
 | Projects / Codebase X-Ray | ZIP upload (up to 25 MB ZIP with internal source quotas), GitHub import, source indexing |
 | Time Machine / Mission Mode | Save snapshots, propose changes, verify via recorded tests when an executor is available |
 | Practice / Labs | Some tasks require Groq and/or a functioning isolated code runner |
@@ -58,15 +58,20 @@ See **[DEPLOY_RENDER.md](DEPLOY_RENDER.md)** for step-by-step GitHub/Render setu
 ## Technical components
 
 - **Backend:** `app.py`, `login.py`, `accounts.py`, `groq_client.py`, `sandbox.py`, `practice.py`, `projects.py`, `labs.py`, `tracer.py`, `xray.py`, `deps.py`.
+- **Hosted code runner:** Judge0 Extra CE through RapidAPI; configure `JUDGE0_URL`, `JUDGE0_RAPIDAPI_HOST`, and `JUDGE0_RAPIDAPI_KEY` in Render Environment.
 - **Frontend:** `templates/`, `static/` (JavaScript, CSS and animation frames).
 - **Deployment:** `requirements.txt`, `render.yaml`, `.python-version`, `Procfile`, `.env.example`, `.gitignore`.
 - **Testing:** `python -m unittest discover -s tests -v` (framework integration tests run if Flask dependencies are available).
 
 ## Feature limitations
 
-1. The bundled Flask server is not a full production-scale coding execution platform. Native Render web services cannot run the Docker sandbox; standalone Judge0 supports single-file submissions. **Multi-file execution via Judge0 is not implemented**.
+1. The bundled Flask server is not a full production-scale coding execution platform. Native Render web services cannot run the local Docker/subprocess sandbox. Configure Judge0 Extra CE to enable remote execution; provider quotas and available runtimes depend on the plan. **Multi-file execution via Judge0 is not implemented**.
 2. The Free Render instance's filesystem is temporary. When its SQLite database disappears, registrations, saved snippets, projects, snapshots and Practice progress stored on the server disappear too. For real users, use a paid persistent disk mounted at `/var/data` and `DATABASE_PATH=/var/data/codephantom.db`, or migrate the data layer to a managed database.
 3. Google login requires separate OAuth consent configuration and an HTTPS redirect URI for the deployed domain.
 4. AI predictions are not verified test results. Observed outputs depend on a functioning execution backend.
 
 See [LOGIN_SETUP.md](LOGIN_SETUP.md) for authentication setup and [SECURITY.md](SECURITY.md) for deployment considerations.
+
+### Toolbar and remote execution update
+
+The **Simple Editor** button now switches between Monaco and the textarea editor. Run and Run Tests display useful configuration errors when no code runner is available. Remote Judge0 execution now uses asynchronous submissions and polls for results instead of requiring `wait=true`. See [DEPLOY_RENDER.md](DEPLOY_RENDER.md) for the RapidAPI configuration and each button's requirements.

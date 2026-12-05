@@ -621,41 +621,40 @@ details.lsec summary,.lbody details summary{cursor:pointer;font-size:.76rem;colo
   .evdrawer header { gap:.35rem; padding:.65rem .75rem; }
 }
 
-/* CODEPHANTOM AI | Taller workspace, desktop only
-   Paste at the VERY BOTTOM of static/arena.css.
-   Replaces the old 86vh/89vh height cap without changing authentication pages. */
+
+/* CODEPHANTOM AI — wider desktop workspace (paste at end of static/arena.css)
+   This affects the AI Assistant/Code & Run/Practice/Projects/Labs/Dashboard
+   workspace only; it does not affect the login or account pages. */
 @media screen and (min-width: 1024px) {
-  #jutsu #arena.arena {
-    /* At 930px browser height: approximately 1116px instead of 800-828px. */
-    height: clamp(1000px, 120vh, 1440px) !important;
-    height: clamp(1000px, 120dvh, 1440px) !important;
-    min-height: 1000px !important;
-    max-height: none !important;
+  /* Free up the unused space at both sides of the main workspace. */
+  #jutsu.jutsu {
+    padding-left: clamp(20px, 2.25vw, 44px);
+    padding-right: clamp(20px, 2.25vw, 44px);
+  }
 
-    /* Keep the desktop sidebar and workspace proportions. */
+  /* A roomier dashboard without transforms or CSS zoom (safe for Monaco). */
+  #jutsu .arena {
     grid-template-columns: clamp(285px, 19vw, 310px) minmax(0, 1fr);
+    height: clamp(675px, 89vh, 960px);
+    min-height: 675px;
   }
 
-  /* Preserve independent scrolling inside long AI results. */
-  #jutsu #arena .arena__main,
-  #jutsu #arena .view,
-  #jutsu #arena .log {
-    min-height: 0;
-  }
-
-  /* Leave more of the taller workspace visible above the fold. */
-  #jutsu .jutsu__head {
-    margin-bottom: clamp(20px, 3vh, 36px);
-  }
+  #jutsu .arena__side { padding: 1.35rem; }
+  #jutsu .modes button { font-size: .90rem; padding: .55rem .65rem; }
+  #jutsu .arena .tab { font-size: .92rem; padding: .85rem .85rem; }
+  #jutsu .arena .tabs__tools button { font-size: .76rem; padding: .32rem .52rem; }
+  #jutsu .arena .msg { font-size: 1rem; }
+  #jutsu .arena .welcome { font-size: 1.06rem; }
 }
 
 
-/* CODEPHANTOM AI - ChatGPT-style scrolling */
-
+/* CODEPHANTOM AI - Fix chat scrolling and keep the input on screen.
+   Paste at the VERY BOTTOM of static/arena.css, after the old 120vh rule.
+   Desktop-only: the chat scrolls inside the workspace, not the whole page. */
 @media screen and (min-width: 1024px) {
-
-  /* Fit the workspace inside the browser window */
   #jutsu #arena.arena {
+    /* Reserve room for the browser/top navigation; override old 120vh rule. */
+    height: calc(100vh - 76px) !important;
     height: calc(100dvh - 76px) !important;
     min-height: 0 !important;
     max-height: none !important;
@@ -663,29 +662,20 @@ details.lsec summary,.lbody details summary{cursor:pointer;font-size:.76rem;colo
     scroll-margin-top: 64px;
   }
 
-  /* Keep the workspace contained */
   #jutsu #arena .arena__main {
     min-height: 0;
     overflow: hidden;
   }
 
-  /* Keep navigation tabs at the top */
-  #jutsu #arena .tabs {
-    flex: 0 0 auto;
-  }
+  #jutsu #arena .tabs { flex: 0 0 auto; }
+  #jutsu #arena .view { min-height: 0; }
 
-  #jutsu #arena .view {
-    min-height: 0;
-  }
-
-  /* AI Assistant layout */
   #jutsu #arena #viewAssist {
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
   }
 
-  /* Scroll AI answers independently */
   #jutsu #arena #viewAssist .log {
     flex: 1 1 auto;
     min-height: 0;
@@ -693,14 +683,12 @@ details.lsec summary,.lbody details summary{cursor:pointer;font-size:.76rem;colo
     overscroll-behavior: contain;
   }
 
-  /* Keep chat input and Send button visible */
   #jutsu #arena #viewAssist .composer {
     flex: 0 0 auto;
     position: relative;
     z-index: 1;
   }
 
-  /* Sidebar scrolls independently */
   #jutsu #arena .arena__side {
     min-height: 0;
     overflow-y: auto;

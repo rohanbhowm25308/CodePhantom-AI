@@ -1,8 +1,48 @@
+# Credentials and local runtime state (NEVER commit)
 .env
+.env.*
+!.env.example
 .secret_key
+*.pem
+*.key
+*.p12
+*.pfx
+
+# SQLite state, backups, local data
 *.db
+*.db-*
 *.sqlite
 *.sqlite3
+*.sqlite3-*
+*.db-journal
+*.db-wal
+*.db-shm
+/storage/
+/data/
+/backups/
+
+# Python / JavaScript tooling
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 .venv/
 venv/
-__pycache__/
+env/
+node_modules/
+*.egg-info/
+dist/
+build/
+
+# Environment, editor, OS
+.git/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp

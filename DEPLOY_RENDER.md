@@ -66,11 +66,28 @@ For durable SQLite storage:
 
 Adding a disk doesn't recover accounts created on the ephemeral free service. If you need scalable persistence, a proper PostgreSQL migration is a separate change; the included app uses SQLite and does **not** support `DATABASE_URL` directly.
 
-## Step 5 — Enable code execution if you need it
+## Step 5 — Enable all 16 language runners
 
-On Render's native Python Web Service, the project's Docker runner is unavailable and the local subprocess runner is intentionally disabled. Therefore **Code & Run, Trace, real tests, and execution-backed Practice/Time Machine checks will display unavailable** unless you configure a trusted externally hosted [Judge0](https://github.com/judge0/judge0) service.
+On Render's native Python Web Service, the project's local Docker and subprocess runners are intentionally unavailable. To run C, C++, Java, C#, Go, Rust, PHP, Ruby, Swift, Kotlin, SQL, R, TypeScript, Python, JavaScript and Bash, connect an isolated Judge0 provider.
 
-If you operate or subscribe to such a service, set `JUDGE0_URL=https://...` and, if needed, `JUDGE0_TOKEN` in Render Environment. The provider must support the required Judge0 API and synchronous `wait=true` requests. Never expose an unprotected code executor to the public internet. This integration only supports **single-file execution** on Judge0; multi-file runs still need the separate Docker runner locally.
+**Recommended: Judge0 Extra CE on RapidAPI**
+
+1. Open the [Judge0 Extra CE RapidAPI page](https://rapidapi.com/judge0-official/api/judge0-extra-ce) and subscribe to a plan that fits your testing volume. Check the current quota and price before selecting a plan; provider limits can change.
+2. Copy your RapidAPI application key from the RapidAPI dashboard.
+3. In Render → CodePhantom-AI → Environment, add:
+
+   | Key | Value |
+   |---|---|
+   | `JUDGE0_URL` | `https://judge0-extra-ce.p.rapidapi.com` |
+   | `JUDGE0_RAPIDAPI_HOST` | `judge0-extra-ce.p.rapidapi.com` |
+   | `JUDGE0_RAPIDAPI_KEY` | Your private RapidAPI key |
+
+4. Save and redeploy. The `/api/run/status` endpoint should then report the Judge0 backend and the languages supported by the provider.
+5. Test each language with a small program before relying on it. If the provider plan or runtime list does not include a language, CODEPHANTOM AI will show the provider's error rather than claiming the code ran.
+
+For local development, put the same three values in your untracked `.env` file. If you run your own Judge0 instance, set `JUDGE0_URL` to its base URL and use `JUDGE0_TOKEN` if that instance requires it instead of RapidAPI credentials.
+
+The app submits code to Judge0 and polls the returned submission token; it does not rely on the optional `wait=true` behavior. Judge0 provides isolated compilation/execution and resource limits. This integration supports **single-file execution**; multi-file project execution still needs a separately configured sandbox workflow. Never expose an unprotected code executor to the public internet.
 
 ## Step 6 — Microphone / voice
 
@@ -100,3 +117,14 @@ Render serves the site over HTTPS, which permits browser microphone requests. Th
 | ZIP upload gets 413 | File ZIP >25 MB (plus request overhead), oversized other requests, or reverse proxy setting |
 
 **Official docs:** [Deploy Flask](https://render.com/docs/deploy-flask), [Blueprints](https://render.com/docs/blueprint-spec), [Free limitations](https://render.com/docs/free), [Persistent disks](https://render.com/docs/disks).
+
+## Code & Run toolbar after this update
+
+- **Run / Run tests:** use the configured execution backend. If Judge0 is not configured, the buttons show a useful explanation instead of silently doing nothing. Test cases require expected output and input fields.
+- **Trace:** executes Python's instrumented program (Python only) through the active code runner; a working provider is required on Render.
+- **AI tests:** calls Groq using `GROQ_API_KEY`; model output is suggested tests, not proof they pass.
+- **Save / Snippets:** save and manage code snippets; user must be signed in, and Render's free ephemeral database will not preserve them reliably across redeploys.
+- **Full screen:** expands the editor pane; escape or the exit button returns to the normal workspace.
+- **Simple editor:** toggles between Monaco and a plain text editor. Changes are synchronized on switching.
+
+These controls are included and their event handlers are wired, but **Google OAuth, Groq, Judge0, and persistent database behavior must be tested with your real credentials/services.** The ZIP contains no live secrets.

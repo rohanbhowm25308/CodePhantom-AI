@@ -17,6 +17,7 @@ import tempfile
 import threading
 import time
 import uuid
+from urllib.parse import urlsplit
 
 import requests
 
@@ -41,8 +42,14 @@ DOCKER_LANGS = {
     "ruby":       dict(img="ruby:3.3-alpine",          file="main.rb",   run="ruby main.rb"),
     "bash":       dict(img="bash:5.2",                 file="main.sh",   run="bash main.sh"),
 }
-JUDGE0_IDS = {"python": 71, "javascript": 63, "c": 50, "c++": 54, "java": 62, "go": 60, "rust": 73, "php": 68,
-              "ruby": 72, "bash": 46, "typescript": 74, "c#": 51, "kotlin": 78, "swift": 83, "r": 80, "sql": 82}
+# Judge0 CE / Extra CE language IDs used by the 16-language selector.
+# Extra CE is required for the full set on hosted providers.
+JUDGE0_IDS = {
+    "python": 71, "javascript": 63, "typescript": 74, "java": 62,
+    "c": 50, "c++": 54, "c#": 51, "go": 60, "rust": 73,
+    "php": 68, "ruby": 72, "swift": 83, "kotlin": 78,
+    "sql": 82, "r": 80, "bash": 46,
+}
 
 
 # ── Local runner: for developing on YOUR OWN machine only. NOT isolated (no memory cap, no network block). ──
@@ -147,8 +154,19 @@ def _docker_ok() -> bool:
     return ok
 
 
+def _judge0_ready() -> bool:
+    """A RapidAPI endpoint needs its RapidAPI key; self-hosted Judge0 may use X-Auth-Token or no auth."""
+    url = os.getenv("JUDGE0_URL", "").strip()
+    if not url:
+        return False
+    host = (urlsplit(url).hostname or "").lower()
+    if host.endswith("rapidapi.com"):
+        return bool(os.getenv("JUDGE0_RAPIDAPI_KEY", "").strip())
+    return True
+
+
 def backend():
-    if os.getenv("JUDGE0_URL"):
+    if _judge0_ready():
         return "judge0"
     if _docker_ok():
         return "docker"
@@ -232,29 +250,129 @@ def _b64(s): return base64.b64encode(s.encode()).decode()
 def _unb64(s): return base64.b64decode(s).decode("utf-8", "replace") if s else ""
 
 
-def _run_judge0(lang, code, stdin):
-    headers = {"Content-Type": "application/json"}
-    if os.getenv("JUDGE0_TOKEN"):
-        headers["X-Auth-Token"] = os.getenv("JUDGE0_TOKEN")
-    body = {"source_code": _b64(code), "language_id": JUDGE0_IDS[lang], "stdin": _b64(stdin),
-            "cpu_time_limit": RUN_TIMEOUT, "wall_time_limit": RUN_TIMEOUT * 2, "memory_limit": 256000}
+def _judge0_headers():
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    rapid_key = os.getenv("JUDGE0_RAPIDAPI_KEY", "").strip()
+    if rapid_key:
+        url_host = (urlsplit(os.environ["JUDGE0_URL"]).hostname or "").lower()
+        rapid_host = os.getenv("JUDGE0_RAPIDAPI_HOST", "").strip() or url_host
+        headers["X-RapidAPI-Key"] = rapid_key
+        headers["X-RapidAPI-Host"] = rapid_host
+    token = os.getenv("JUDGE0_TOKEN", "").strip()
+    if token:
+        headers["X-Auth-Token"] = token
+    return headers
+
+
+def _judge0_error(response, action):
     try:
-        r = requests.post(os.environ["JUDGE0_URL"].rstrip("/") + "/submissions?base64_encoded=true&wait=true",
-                          json=body, headers=headers, timeout=RUN_TIMEOUT * 4 + 10)
-        r.raise_for_status()
-        d = r.json()
-    except (requests.RequestException, ValueError) as e:
-        raise SandboxError(f"Judge0 request failed: {e}")
-    sid = (d.get("status") or {}).get("id", 0)
-    status = {3: "ok", 5: "timeout", 6: "compile_error"}.get(sid, "runtime_error" if sid >= 7 else "ok")
-    err = _unb64(d.get("stderr")) or _unb64(d.get("message"))
-    if status == "compile_error":
-        err = _unb64(d.get("compile_output")) or err
-    if sid == 5:
-        err = f"Time limit exceeded ({RUN_TIMEOUT} s)."
-    t = d.get("time")
-    return dict(status=status, stdout=_clip(_unb64(d.get("stdout"))), stderr=_clip(err), exit_code=d.get("exit_code"),
-                time_ms=int(float(t) * 1000) if t else None, memory_kb=d.get("memory"))
+        body = response.json()
+        detail = body.get("error") or body.get("message") or body
+    except ValueError:
+        detail = (response.text or "").strip()[:300]
+    if response.status_code in (401, 403):
+        return SandboxError("Judge0 authentication failed. Check JUDGE0_RAPIDAPI_KEY / JUDGE0_TOKEN and the configured host.")
+    if response.status_code == 429:
+        return SandboxError("Judge0 rate limit reached. Check your API plan or wait before running again.")
+    if response.status_code == 422:
+        return SandboxError(f"Judge0 rejected this language or request. Confirm the configured Judge0 Extra CE provider supports it. Details: {str(detail)[:300]}")
+    return SandboxError(f"Judge0 {action} failed (HTTP {response.status_code}): {str(detail)[:300]}")
+
+
+def _run_judge0(lang, code, stdin):
+    """Submit to Judge0 and poll its token; wait=true is disabled on some official hosts."""
+    base = os.environ["JUDGE0_URL"].rstrip("/")
+    headers = _judge0_headers()
+    body = {
+        "source_code": _b64(code),
+        "language_id": JUDGE0_IDS[lang],
+        "stdin": _b64(stdin),
+        "cpu_time_limit": RUN_TIMEOUT,
+        "wall_time_limit": min(max(RUN_TIMEOUT * 2, 10), 20),
+        "memory_limit": 256000,
+        "enable_network": False,
+    }
+    try:
+        created = requests.post(
+            base + "/submissions",
+            params={"base64_encoded": "true", "wait": "false"},
+            json=body, headers=headers, timeout=(6, 20),
+        )
+        if not created.ok:
+            raise _judge0_error(created, "submission")
+        submission = created.json()
+        token = submission.get("token")
+        if not token:
+            # Some compatible services may return the finished result directly.
+            if submission.get("status") or submission.get("status_id"):
+                result = submission
+            else:
+                raise SandboxError("Judge0 did not return a submission token. Check the provider response and API plan.")
+        else:
+            result = None
+            fields = "stdout,stderr,compile_output,message,status,exit_code,time,memory"
+            poll_url = base + "/submissions/" + str(token)
+            deadline = time.monotonic() + float(os.getenv("JUDGE0_POLL_TIMEOUT", "40"))
+            while time.monotonic() < deadline:
+                time.sleep(float(os.getenv("JUDGE0_POLL_INTERVAL", "0.45")))
+                polled = requests.get(
+                    poll_url,
+                    params={"base64_encoded": "true", "fields": fields},
+                    headers=headers, timeout=(6, 15),
+                )
+                if not polled.ok:
+                    raise _judge0_error(polled, "result lookup")
+                result = polled.json()
+                status_obj = result.get("status") or {}
+                status_id = status_obj.get("id", result.get("status_id", 0))
+                try:
+                    status_id = int(status_id)
+                except (TypeError, ValueError):
+                    status_id = 0
+                if status_id not in (1, 2):
+                    break
+            else:
+                return dict(status="timeout", stdout="", stderr="Judge0 queue timed out before the program finished.",
+                            exit_code=None, time_ms=None, memory_kb=None)
+
+        status_obj = result.get("status") or {}
+        status_id = status_obj.get("id", result.get("status_id", 0))
+        try:
+            status_id = int(status_id)
+        except (TypeError, ValueError):
+            status_id = 0
+        status_map = {
+            3: "ok", 4: "wrong_answer", 5: "timeout", 6: "compile_error",
+            13: "internal_error", 14: "runtime_error",
+        }
+        status = status_map.get(status_id, "runtime_error" if status_id in range(7, 13) else "runtime_error")
+        stdout = _unb64(result.get("stdout"))
+        stderr = _unb64(result.get("stderr"))
+        compile_output = _unb64(result.get("compile_output"))
+        message = _unb64(result.get("message"))
+        if status == "compile_error":
+            stderr = compile_output or stderr or message
+        elif status == "internal_error":
+            stderr = message or stderr or "Judge0 reported an internal execution error."
+        elif status == "timeout":
+            stderr = stderr or f"Time limit exceeded ({RUN_TIMEOUT} s)."
+        elif status == "wrong_answer":
+            stderr = stderr or "The execution service reported a wrong-answer status."
+        t = result.get("time")
+        return dict(
+            status=status,
+            stdout=_clip(stdout),
+            stderr=_clip(stderr),
+            exit_code=result.get("exit_code"),
+            time_ms=int(float(t) * 1000) if t not in (None, "") else None,
+            memory_kb=result.get("memory"),
+        )
+    except SandboxError:
+        raise
+    except requests.RequestException as e:
+        raise SandboxError(f"Could not reach Judge0. Check JUDGE0_URL and provider availability: {e}")
+    except (ValueError, TypeError) as e:
+        raise SandboxError(f"Judge0 returned an invalid response: {e}")
 
 
 # ───────────────────────── public API ─────────────────────────
@@ -262,7 +380,7 @@ def execute(language: str, code: str, stdin: str = "", max_out: int = None, max_
     lang = language.strip().lower()
     b = backend()
     if not b:
-        raise SandboxError("Code execution is not enabled on this server (install Docker or set JUDGE0_URL).")
+        raise SandboxError("Code execution is not configured. Set JUDGE0_URL and JUDGE0_RAPIDAPI_KEY for hosted Judge0, or enable Docker for local development.")
     if lang not in languages():
         raise SandboxError(f"Running {language} is not enabled on this server.")
     if len(code) > (max_code or MAX_CODE):

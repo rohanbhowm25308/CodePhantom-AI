@@ -28,15 +28,30 @@
       const r = el('button', '', 'Run'); r.type = 'button'; r.addEventListener('click', () => CP.runCode());
       const x = el('button', '', 'Exit full screen (Esc)'); x.type = 'button'; x.addEventListener('click', toggleFullscreen);
       bar.append(r, x); w.appendChild(bar);
+      requestAnimationFrame(() => ed.layout && ed.layout());
     } else {
       w.classList.remove('fs'); const b = $('#fsBar'); if (b) b.remove();
       if (fsHold && fsHold.parentNode) fsHold.replaceWith(w);
+      requestAnimationFrame(() => ed.layout && ed.layout());
     }
   }
   $('#themeBtn').addEventListener('click', toggleTheme);
   $('#motionBtn').addEventListener('click', toggleMotion);
   $('#splitBtn').addEventListener('click', toggleSplit);
   $('#fsBtn').addEventListener('click', toggleFullscreen);
+  $('#edModeBtn').addEventListener('click', () => {
+    const active = CP.toggleSimpleEditor();
+    const b = $('#edModeBtn');
+    b.textContent = active ? 'Monaco editor' : 'Simple editor';
+    b.classList.toggle('on', active);
+    b.setAttribute('aria-pressed', String(active));
+    if (active && !b.dataset.noticeShown && !window.monaco) {
+      b.dataset.noticeShown = '1';
+      flash('Plain text editor enabled. Monaco will be available again when its editor library loads.');
+    }
+  });
+  $('#snipsBtn').setAttribute('aria-expanded', 'false');
+  $('#snipsBtn').addEventListener('click', () => $('#snipsBtn').setAttribute('aria-expanded', String(!$('#snipPanel').hidden)));
   const savedTheme = jget('codephantom.theme', 'dark'); if (savedTheme === 'light') applyTheme(true);
   const savedMotion = jget('codephantom.motion', window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduced' : 'full');
   applyMotion(savedMotion === 'reduced');
@@ -155,15 +170,23 @@
     if (CP.evidence) CP.evidence.add([{ claim: `Executed and recorded ${steps.length} real step(s) of the program`, status: 'verified', source: 'Live Trace', items: [{ type: 'execution', ref: 'trace', text: `max call depth ${Math.max(...steps.map(x => x.d))}${d.error ? ', raised ' + d.error : ''}` }] }]);
   }
   $('#traceBtn').addEventListener('click', async () => {
-    const b = $('#traceBtn'); if (b.disabled) return;
-    if (els.lang.value !== 'Python') return flash('Trace works for Python code. Switch the language to Python.');
+    const b = $('#traceBtn'); if (b.dataset.busy === '1') return;
+    if (els.lang.value !== 'Python') return flash('Trace currently supports Python only. Select Python, then click Trace.');
+    if (!CP.canRun('python')) {
+      const P = $('#tracePanel'); P.hidden = false; P.innerHTML = '';
+      P.appendChild(el('div', 'bad', 'Python tracing needs an execution provider. Configure Judge0 Extra CE in .env or Render Environment, then retry.'));
+      return;
+    }
     if (!ed.get().trim()) return flash('Write some Python code first.');
-    b.disabled = true; b.textContent = 'Tracing…';
+    b.dataset.busy = '1'; b.disabled = true; b.textContent = 'Tracing…';
     try { showTrace(await post('/api/trace', { code: ed.get(), language: 'Python', stdin: els.stdin.value })); usage.bump('traces'); }
     catch (e) { const P = $('#tracePanel'); P.hidden = false; P.innerHTML = ''; P.appendChild(el('div', 'bad', e.message)); }
-    finally { b.disabled = false; b.textContent = 'Trace'; }
+    finally { delete b.dataset.busy; b.disabled = false; b.textContent = 'Trace'; }
   });
-  CP.hooks.runState = () => { $('#traceBtn').disabled = !(CP.canRun('python')); };
+  CP.hooks.runState = () => {
+    const b = $('#traceBtn'); b.disabled = b.dataset.busy === '1';
+    b.title = CP.canRun('python') ? 'Step through Python execution with real variable values' : 'Requires Python execution support from Judge0 or a local Python runner';
+  };
 
   /* ═════════ AI tests + dependency check ═════════ */
   $('#genTestsBtn').addEventListener('click', async () => {

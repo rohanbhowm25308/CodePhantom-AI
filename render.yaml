@@ -19,5 +19,11 @@ services:
         generateValue: true
       - key: GROQ_API_KEY
         sync: false
+      - key: JUDGE0_URL
+        value: https://judge0-extra-ce.p.rapidapi.com
+      - key: JUDGE0_RAPIDAPI_HOST
+        value: judge0-extra-ce.p.rapidapi.com
+      - key: JUDGE0_RAPIDAPI_KEY
+        sync: false
       - key: METRICS_TOKEN
         generateValue: true
